@@ -8,7 +8,7 @@ The new provider is intended for On/Off Plug-in Unit and Dimmable Plug-in Unit e
 |---|---|---|
 | Linux / Raspberry Pi ARM64 | Separate local Matter.js controller | Yes |
 | Docker (Linux host networking) | Separate Matter.js container, own persistent fabric | Yes |
-| ESP32 p5plug Arduino firmware | Not implemented on the microcontroller | Bridge to a Linux p5plug Matter outlet |
+| ESP32 / Pico W / Pico 2 W p5plug Arduino firmware | Not implemented on the microcontroller | Bridge to a Linux p5plug Matter outlet |
 
 Native ESP32 Matter would require a separate ESP-IDF/ESP-Matter controller implementation, which is not part of this firmware. A Pi Zero 2 W may not have enough RAM for both Reactor and Matter.js; use an adequately sized host and verify resource consumption.
 
@@ -82,7 +82,7 @@ export P5_MATTER_URL=ws://127.0.0.1:5580/ws
 .venv/bin/python -m app.hub
 ```
 
-Do not use the plain bridge-network `compose.yaml` to access the host loopback controller; the combined Reactor/Matter stack uses Linux host networking. Standalone ESP32 can control a Matter plug after it is added to the Linux hub, by configuring a Bridge plug record with that hub's device ID and password.
+Do not use the plain bridge-network `compose.yaml` to access the host loopback controller; the combined Reactor/Matter stack uses Linux host networking. Standalone MCU firmware can control a Matter plug after it is added to the Linux hub, by configuring a Bridge plug record with that hub's device ID and password.
 
 ## API
 

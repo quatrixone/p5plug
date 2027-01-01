@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-board="${1:-esp32:esp32:esp32s3}"
+case "${1:-esp32s3}" in
+  esp32s3) board='esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=default' ;;
+  esp32s2) board='esp32:esp32:esp32s2:CDCOnBoot=default' ;;
+  picow) board='rp2040:rp2040:rpipicow:flash=2097152_262144,usbstack=tinyusb,ipbtstack=ipv4only' ;;
+  pico2w) board='rp2040:rp2040:rpipico2w:flash=4194304_262144,usbstack=tinyusb,ipbtstack=ipv4only' ;;
+  *) board="$1" ;;
+esac
 if [[ ! -f PlugHub/secrets.h ]]; then
     cp PlugHub/secrets.example.h PlugHub/secrets.h
     echo "Configure PlugHub/secrets.h, then run build.sh again." >&2

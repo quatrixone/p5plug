@@ -1,16 +1,21 @@
 # p5plug — PlayStation Hub (MVP)
 
-**Standalone PlayStation recovery controls and smart plugs in one dashboard.** The primary feature is local PlayStation control, with optional extended functionality through the independent Rust engine [PS Reactor Core](https://gitlab.com/psreactor/core) (GNU AGPLv3). p5plug adds local smart plug control, a REST API and a shared web interface for Raspberry Pi, Docker and ESP32.
+**Standalone PlayStation recovery controls and smart plugs in one dashboard.** The primary feature is local PlayStation control, with optional extended functionality through the independent Rust engine [PS Reactor Core](https://gitlab.com/psreactor/core) (GNU AGPLv3). p5plug adds local smart plug control, a REST API and a shared web interface for Raspberry Pi, Docker, ESP32 and Pico W / Pico 2 W.
 
 ## Standalone hardware profile
 
-p5plug targets devices with Wi-Fi/LAN, Bluetooth and a USB device-mode port. The keyboard-first runtime can send physical USB keyboard reports and bounded manual keyboard macros without Remote Play, while keeping local plug control available. The original Reactor is optional for its full feature set.
+p5plug targets compact, **independently powered Wi-Fi + native USB device/HID** hardware connected directly to the PS5 USB data port (with a suitable data cable or connector). It must keep its own network service and configured smart plugs online when the console USB port is unpowered. Bluetooth, Remote Play, Android and another gateway are not required for supported direct LAN plugs or local keyboard actions.
 
-- Raspberry Pi Zero 2 W and other suitable Linux boards: [USB gadget keyboard setup](docs/hardware.md), optional [native Bluetooth Classic wake](docs/bluetooth.md), and native Matter.
-- ESP32-S3 (and S2 for Wi-Fi/USB without Bluetooth): experimental local USB keyboard firmware; the S3 supports BLE, not Bluetooth Classic wake. Existing ESP32 firmware plug drivers remain available.
-- [Engine and Android companion roadmap](docs/engine-port.md): original plugins and Remote Play-specific macros are not yet ported to the microcontroller; automatic kernel-crash detection/recovery is not implemented.
+- **ESP32-S3/S2:** native USB HID and local Wi-Fi plug control with the shared C++ firmware. Suitable for mini USB-C boards with an appropriate independent power path.
+- **Raspberry Pi Pico W / Pico 2 W:** the same C++ application now has an Arduino-Pico / TinyUSB device backend with LittleFS persistence. Pico 2 W is preferable for memory headroom; the new port still requires compilation and hardware validation.
+- **Raspberry Pi Zero 2 W and other suitable Linux boards:** [USB gadget keyboard setup](docs/hardware.md), optional original Reactor and native Matter.
+- **Other MCU / Linux boards:** use a true programmable USB device controller, Wi-Fi, an adequate independent supply, and a supported platform adapter. Fixed USB Serial/JTAG or USB-to-UART is not HID.
 
-For a keyboard-first Docker deployment without Reactor, use `compose.local.yaml` plus `compose.hid.yaml`. See the hardware guide for OS and permissions setup.
+See [hardware, independent power, and USB keyboard setup](docs/hardware.md). Never power the hub through the PS5 alone or connect two USB power outputs together. Use a board-approved power path, reverse-current protection, and USB VBUS monitoring. When the PS5 supplies no USB power, the hub can still control its plugs, but it cannot send input to an unpowered or nonresponsive console.
+
+Original Reactor plugins, automatic kernel-crash classification, and an Android companion are still roadmap work on the MCU ([engine portability](docs/engine-port.md)). Bluetooth support is retained as an unrelated optional extension.
+
+For keyboard-first Docker on an independently powered Linux device, use `compose.local.yaml` plus `compose.hid.yaml`.
 
 ## PlayStation
 
@@ -18,7 +23,7 @@ For a keyboard-first Docker deployment without Reactor, use `compose.local.yaml`
 - Pairing, macros and plugin configuration through the original Reactor UI.
 - Optional experimental native Linux Bluetooth Classic power-on, or the upstream separate classic ESP32 waker.
 - Local smart plugs as an independent feature; no automatic hard power cycling of the console.
-- Raspberry Pi and Docker can run the optional full upstream Reactor; ESP32 has a local keyboard runtime and can optionally access Reactor through a Linux p5plug gateway.
+- Raspberry Pi and Docker can run the optional full upstream Reactor; ESP32-S2/S3 and Pico W/Pico 2 W have a local keyboard runtime and can optionally access Reactor through a Linux p5plug gateway.
 
 **[Set up PS Reactor, the combined Docker stack, ESP32 and Bluetooth wake](docs/reactor.md).**
 
@@ -30,28 +35,29 @@ Plugs also work without Reactor. The native Matter integration uses a standalone
 
 ## Deployment options
 
-- **ESP32 / ESP32-S2 / ESP32-S3 / ESP32-C3 / ESP32-C6:** Arduino C++ firmware with an embedded web server and shared HTML/CSS/JS stored in flash. Configuration uses NVS. Maximum 12 saved devices.
+- **ESP32-S2 / ESP32-S3 / Pico W / Pico 2 W:** shared Arduino C++ firmware with native USB keyboard, embedded web server and shared UI. Configuration uses NVS (ESP) or LittleFS (Pico). Maximum 12 saved devices.
+- **ESP32 / ESP32-C3 / ESP32-C6:** legacy Wi-Fi plug-only firmware remains available; these chips cannot provide native programmable USB keyboard HID with their integrated USB hardware.
 - **Raspberry Pi Zero 2 W / Raspberry Pi 3, 4, 5 / Linux PC:** Lightweight Python HTTP server without a heavy framework. Configuration is stored in JSON. Maximum 100 saved devices.
 - **Docker:** The same Linux application and REST API. Use a 64-bit Raspberry Pi OS Lite or DietPi installation with ARM64 Docker on Raspberry Pi, or AMD64 on a PC.
-- **Bridge:** Either ESP32 or Linux can control an individual plug already configured in another p5plug hub. Automatic import is not implemented.
+- **Bridge:** Either an MCU or Linux can control an individual plug already configured in another p5plug hub. Automatic import is not implemented.
 
 This is not a native Android or iOS application. Its responsive shared web frontend works on phones, tablets and PCs. The existing user interface is localized in Slovak; project documentation and source comments are in English.
 
 ## Compatibility
 
-| Connector | ESP32 | Raspberry Pi / Docker | Requirements |
-|---|---|---|---|
-| Shelly Gen1 | Direct | Direct | Local HTTP / Basic authentication |
-| Shelly Gen2+ | Direct | Direct | RPC; Digest authentication is implemented only on Linux |
-| Tasmota | Direct | Direct | HTTP, optional credentials |
-| Tuya / Smart Life LAN 3.1–3.5 | Optional 3.4/3.5, experimental | Direct (TinyTuya) | Local Wi-Fi device, local key, IP, ID and DPS; not every model |
-| Matter | Through p5plug Bridge | Native standalone Matter.js controller | Commissioned Matter plug; IPv6/mDNS; optional BLE and Thread border router |
-| Google Home | Through shared Matter devices via Linux Bridge | Matter Multi-Admin for compatible devices; no Google account import | See [Google Home limitations](docs/matter.md#google-home) |
-| Home Assistant | Existing HA | Existing HA | switch.* entity and long-lived access token, HTTP |
-| Homey Pro | Existing Homey | Existing Homey | Local API key with control permissions and device ID |
-| Bridge | Direct | Direct | Another p5plug hub on the LAN |
-| Demo | Yes | Yes | Virtual plug, no hardware required |
-| Zigbee / MQTT | Not directly | Not directly | Through optional HA/Homey if the underlying plugs are supported |
+| Connector | ESP32 | Pico W / Pico 2 W | Raspberry Pi / Docker | Requirements |
+|---|---|---|---|---|
+| Shelly Gen1 | Direct | Direct | Direct | Local HTTP / Basic authentication |
+| Shelly Gen2+ | Direct | Direct | Direct | RPC; Digest authentication is implemented only on Linux |
+| Tasmota | Direct | Direct | Direct | HTTP, optional credentials |
+| Tuya / Smart Life LAN 3.1–3.5 | Optional 3.4/3.5, experimental | Via bridge only | Direct (TinyTuya) | Local Wi-Fi device, local key, IP, ID and DPS; not every model |
+| Matter | Through p5plug Bridge | Through p5plug Bridge | Native standalone Matter.js controller | Commissioned Matter plug; IPv6/mDNS; optional BLE and Thread border router |
+| Google Home | Through shared Matter devices via Linux Bridge | Through shared Matter devices via Linux Bridge | Matter Multi-Admin for compatible devices; no Google account import | See [Google Home limitations](docs/matter.md#google-home) |
+| Home Assistant | Existing HA | Existing HA | Existing HA | switch.* entity and long-lived access token, HTTP |
+| Homey Pro | Existing Homey | Existing Homey | Existing Homey | Local API key with control permissions and device ID |
+| Bridge | Direct | Direct | Direct | Another p5plug hub on the LAN |
+| Demo | Yes | Yes | Yes | Virtual plug, no hardware required |
+| Zigbee / MQTT | Not directly | Not directly | Not directly | Through optional HA/Homey if the underlying plugs are supported |
 
 Capabilities: turn plugs on/off, verify state, list/filter/add/remove records, and show power in watts when supplied by Shelly Gen2+ or Homey. The hub reads the device response rather than pretending a command succeeded. Matter supports commissioning and listing available plug endpoints; other connectors use manual configuration. Scheduling, energy history, OTA and cloud access are not implemented.
 
@@ -119,21 +125,27 @@ docker build -t p5plug:local .
 
 Use `compose.portainer.yaml` as a stack and set PANDA_PASSWORD in Portainer. The image must be available on the target host. Swarm requires an accessible registry and suitable persistent storage; this example is not a Swarm cluster configuration.
 
-## 3. ESP32 — flash with Arduino CLI
+## 3. MCU firmware — ESP32-S2/S3, Pico W / Pico 2 W
 
-Target boards: generic ESP32, S3, C3 and C6. Choose the correct FQBN for your board. The firmware targets Arduino-ESP32 core 3.x and ArduinoJson 7. A SPIFFS/LittleFS upload is not required.
+Install [Arduino CLI](https://arduino.github.io/arduino-cli/) and the board core you need. See [the hardware guide](docs/hardware.md) for power and USB port requirements.
 
-1. Install Arduino CLI: https://arduino.github.io/arduino-cli/
-2. Install the ESP32 board package and ArduinoJson:
+ESP32:
 
 ```bash
 arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-arduino-cli lib install "ArduinoJson"
-arduino-cli board list
+arduino-cli core install esp32:esp32@3.3.12 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+arduino-cli lib install ArduinoJson@7.4.2
 ```
 
-3. Configure Wi-Fi and the hub password:
+Pico W and Pico 2 W (Earle Philhower Arduino-Pico core, not Arduino Mbed):
+
+```bash
+arduino-cli core update-index --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+arduino-cli core install rp2040:rp2040@6.5.0 --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+arduino-cli lib install ArduinoJson@7.4.2
+```
+
+Configure private Wi-Fi and hub credentials:
 
 ```bash
 cd firmware
@@ -141,32 +153,28 @@ cp PlugHub/secrets.example.h PlugHub/secrets.h
 nano PlugHub/secrets.h
 ```
 
-Set WIFI_SSID, WIFI_PASSWORD and PANDA_PASSWORD. Never publish secrets.h. The firmware rejects the default password. If Wi-Fi credentials are wrong, the device waits for a connection; correct the credentials and upload the firmware again.
+Set WIFI_SSID, WIFI_PASSWORD, PANDA_PASSWORD and your actual board-specific safe VBUS sense GPIO. Follow the [independent power](docs/hardware.md#independent-power-required) requirements. Leave PANDA_RECOVERY_KEY empty until you have validated the correct recovery key. USB HID is enabled by default on the four primary target boards. For existing secrets.h files with PANDA_ENABLE_USB_HID set to 0, change it to 1 on HID-capable boards.
 
-4. Build and upload (ESP32-S3 example):
+Pico only: reserve LittleFS space via the build profile. For a known blank filesystem, temporarily set PANDA_INIT_LITTLEFS to 1, boot once to initialize, then set it to 0 and rebuild with the same partition layout. Never enable formatting on an existing device with data you need to preserve.
 
-```bash
-bash build.sh esp32:esp32:esp32s3 /dev/ttyACM0
-```
-
-Other board identifiers:
-
-- ESP32: esp32:esp32:esp32
-- ESP32-S3: esp32:esp32:esp32s3
-- ESP32-C3: esp32:esp32:esp32c3
-- ESP32-C6: esp32:esp32:esp32c6
-
-The port may be /dev/ttyUSB0, /dev/ttyACM0 or COMx. Use `arduino-cli board listall` to find the exact FQBN if needed. On Windows, run `python ..\tools\embed_web.py`, followed by `arduino-cli compile --fqbn esp32:esp32:esp32s3 --output-dir build PlugHub` and `arduino-cli upload -p COM5 --fqbn esp32:esp32:esp32s3 --input-dir build PlugHub` from the firmware directory.
-
-5. Open the serial monitor:
+Build the target:
 
 ```bash
-arduino-cli monitor -p /dev/ttyACM0 --config baudrate=115200
+bash build.sh esp32s3
+bash build.sh esp32s2
+bash build.sh picow
+bash build.sh pico2w
 ```
 
-Once connected, the firmware prints the hub IP address. Open `http://ESP32_IP/` and sign in as admin using PANDA_PASSWORD.
+Run only the command for your actual board. The script selects native USB device/TinyUSB settings, no Bluetooth stack on Pico, and 256 KB LittleFS for the Pico targets. Use a different full `arduino-cli` FQBN for a vendor-specific board after checking its USB settings.
 
-NVS retains settings across restarts. A full flash erase removes them. Wi-Fi credentials must be changed by rebuilding and flashing the firmware, not through the UI. HTTPS and OTA are not implemented.
+For ESP32 upload, supply the appropriate serial programming port (e.g. `bash build.sh esp32s3 /dev/ttyUSB0`). For Pico, hold BOOTSEL while connecting to the programming computer and copy the generated `firmware/build/PlugHub.ino.uf2` to the mounted boot drive. Use the board's normal programming instructions; do not program through the console.
+
+After provisioning, connect the device USB data port to the console and power the hub **separately**. Locate the hub address via the DHCP server/router or serial log, open `http://HUB_IP/`, and sign in as admin using PANDA_PASSWORD.
+
+NVS/LittleFS retains settings across ordinary restarts; erasing flash or changing the filesystem partition can remove them. Wi-Fi credentials must be changed by rebuilding and flashing the firmware. HTTPS and OTA are not implemented. See the [firmware build checks](.github/workflows/firmware.yml); a compile result is not proof of correct PS5 USB enumeration.
+
+Legacy plug-only targets can be built with full FQBNs `esp32:esp32:esp32`, `esp32:esp32:esp32c3`, or `esp32:esp32:esp32c6` and USB HID disabled.
 
 ### Optional direct Tuya 3.4/3.5 on ESP32 (experimental)
 
@@ -260,7 +268,7 @@ For remote access, use a VPN (e.g. Tailscale on Raspberry Pi) or an authenticate
 
 ## 6. Security and MVP limitations
 
-- The hub does not implement HTTPS, multiple user accounts, certification or a security audit. Never expose its HTTP port directly to the internet. Use an isolated IoT network and a strong password. ESP32 stores keys in unencrypted NVS; Linux stores them in a local file.
+- The hub does not implement HTTPS, multiple user accounts, certification or a security audit. Never expose its HTTP port directly to the internet. Use an isolated IoT network and a strong password. MCUs store plug keys in unencrypted NVS or LittleFS; Linux stores them in a local file.
 - Restrict external service tokens to necessary permissions. The Bridge uses the remote hub password; share it only with trusted devices.
 - The standalone Matter controller API must remain on loopback. Keep fabric credentials, pairing codes and Wi-Fi passwords private. Do not expose port 5580.
 - Pairing is supported only through the optional Linux Matter controller; generic Bluetooth discovery and universal brand compatibility are not implemented.
@@ -277,7 +285,7 @@ python3 -m unittest discover -s tests -v
 node --check web/app.js
 ```
 
-Automated tests cover authentication, CSRF, adding/deleting devices, state, persistence, offline handling, mock HTTP connectors, TinyTuya, the local Bridge, Reactor API, simulated Matter.js WebSocket commissioning/control, keyboard macro validation/report release and simulated native Bluetooth wake/address restoration. JavaScript syntax is checked. No physical plugs, consoles, USB gadget, Bluetooth adapter or Matter commissioning hardware were available. The Docker stacks and ESP32 firmware builds require target-platform verification. The local Chromium installation could not launch the optional browser smoke test.
+Automated tests cover authentication, CSRF, adding/deleting devices, state, persistence, offline handling, mock HTTP connectors, TinyTuya, the local Bridge, Reactor API, simulated Matter.js WebSocket commissioning/control, keyboard macro validation/report release and simulated native Bluetooth wake/address restoration. JavaScript syntax is checked. No physical plugs, consoles, USB gadget, Bluetooth adapter or Matter commissioning hardware were available. The Docker stacks and all MCU builds require target-platform verification. The Pico firmware port and self-powered USB behavior have not been tested on hardware. The local Chromium installation could not launch the optional browser smoke test.
 
 To run the optional browser smoke test on your own computer (Playwright + Chromium):
 

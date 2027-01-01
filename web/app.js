@@ -45,8 +45,8 @@ async function refresh(){
   if(refreshing)return;refreshing=true;$('refresh').disabled=true;
   try{
     devices=await api('/api/devices');render();notice();
-    // Serial requests keep ESP32 memory/connection usage low; bounded batches on Linux.
-    const n=platform.includes('ESP32')?1:4;
+    // Serial requests keep MCU memory/connection usage low; bounded batches on Linux.
+    const n=(platform.includes('ESP32')||platform.includes('Pico'))?1:4;
     for(let i=0;i<devices.length;i+=n){await Promise.all(devices.slice(i,i+n).map(d=>check(d)));render();}
     $('lastUpdate').textContent='Naposledy overené '+new Date().toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }catch(e){notice(e.message);}

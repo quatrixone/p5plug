@@ -21,7 +21,7 @@ PS Reactor Core (Rust, ARM64/AMD64)
     | Remote Play                       (optional)
     +-----------------> PlayStation <--- BT waker (classic ESP32)
 
-ESP32 p5plug = standalone plug hub + remote Linux p5plug client
+MCU p5plug = standalone plug hub + native USB keyboard on supported boards + optional remote Linux p5plug client
 ```
 
 | Platform | Reactor engine | Plugs and web |
@@ -89,16 +89,16 @@ export P5_REACTOR_PASSWORD
 
 If Reactor runs on another machine, set its internal address. Use the same environment variables for Docker/Portainer. The standard Compose stack can connect to an existing Reactor server; `compose.reactor.yaml` builds both services.
 
-## 3. ESP32 — p5plug control client
+## 3. MCU — optional p5plug Reactor control client
 
-The Rust Reactor engine does not run on ESP32. The ESP32 firmware has its own web interface and plug providers and can forward console requests through p5plug on Raspberry Pi or a PC. Configure `firmware/PlugHub/secrets.h`:
+The unmodified Rust Reactor engine does not run on ESP32 or Pico W/Pico 2 W. The shared MCU firmware has its own web interface and plug providers and can forward console requests through p5plug on Raspberry Pi or a PC. Configure `firmware/PlugHub/secrets.h`:
 
 ```cpp
 #define PANDA_CONSOLE_GATEWAY "192.168.1.50:8080"
 #define PANDA_CONSOLE_TOKEN "LINUX_P5PLUG_HUB_PASSWORD"
 ```
 
-Build the firmware as described in the README. If the gateway is not configured, plugs work independently. Communication is limited to known API routes and authenticated by the hub password. Never publish `secrets.h`.
+Build the firmware as described in the README. If the gateway is not configured, supported direct plugs and the local USB keyboard work independently. Communication is limited to known API routes and authenticated by the hub password. Never publish `secrets.h`.
 
 ## 4. Bluetooth wake from full shutdown
 

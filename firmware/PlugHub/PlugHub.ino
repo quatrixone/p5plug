@@ -1,12 +1,8 @@
 #include <Arduino.h>
-#include <WiFi.h>
+#include "platform.h"
 #include <WebServer.h>
-#include <HTTPClient.h>
-#include <Preferences.h>
 #include <ArduinoJson.h>
-#include <esp_system.h>
 #include <time.h>
-#include "secrets.h"
 #include "web_assets.h"
 #ifndef PANDA_CONSOLE_GATEWAY
 #define PANDA_CONSOLE_GATEWAY ""
@@ -14,20 +10,7 @@
 #ifndef PANDA_CONSOLE_TOKEN
 #define PANDA_CONSOLE_TOKEN ""
 #endif
-#ifndef PANDA_ENABLE_USB_HID
-#define PANDA_ENABLE_USB_HID 0
-#endif
-#ifndef PANDA_RECOVERY_KEY
-#define PANDA_RECOVERY_KEY ""
-#endif
 #if PANDA_ENABLE_USB_HID
-#if !defined(CONFIG_TINYUSB_HID_ENABLED) || (defined(ARDUINO_USB_MODE) && ARDUINO_USB_MODE)
-#error "Select an OTG-capable ESP32 and USB-OTG (TinyUSB) mode for the USB HID keyboard."
-#endif
-#include "USB.h"
-#include "USBHIDKeyboard.h"
-#include "tusb.h"
-USBHIDKeyboard recoveryKeyboard;
 String hidLast="idle";
 #endif
 #if PANDA_ENABLE_TUYA
@@ -35,7 +18,7 @@ String hidLast="idle";
 #endif
 
 WebServer server(80);
-Preferences prefs;
+bool hubConfigured=false,serverStarted=false;
 JsonDocument db;
 const size_t MAX_DEVICES=12;
 const char* providers[]={"demo","shelly1","shelly2","tasmota","home_assistant","homey","bridge"
@@ -91,18 +74,15 @@ bool validHost(String host, bool tuya=false) {
          (ip[0]==100&&ip[1]>=64&&ip[1]<=127);
 }
 String randomId() {
-  char buf[33];snprintf(buf,sizeof(buf),"%08lx%08lx%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random(),(unsigned long)esp_random(),(unsigned long)esp_random());return String(buf);
+  char buf[33];snprintf(buf,sizeof(buf),"%08lx%08lx%08lx%08lx",(unsigned long)randomWord(),(unsigned long)randomWord(),(unsigned long)randomWord(),(unsigned long)randomWord());return String(buf);
 }
 bool saveDb() {
-  String s;serializeJson(db,s);return prefs.putBytes("devices",s.c_str(),s.length())==s.length();
+  String s;serializeJson(db,s);return storageSave(s);
 }
-void loadDb() {
-  db.to<JsonArray>();size_t n=prefs.getBytesLength("devices");
-  if(!n||n>32768)return;
-  char* buf=(char*)malloc(n+1);if(!buf)return;
-  size_t got=prefs.getBytes("devices",buf,n);buf[n]='\0';
-  if(got!=n||deserializeJson(db,buf,n)||!db.is<JsonArray>())db.to<JsonArray>();
-  free(buf);
+bool loadDb() {
+  String stored;
+  if(!storageLoad(stored)||deserializeJson(db,stored)||!db.is<JsonArray>()||db.size()>MAX_DEVICES)return false;
+  return true;
 }
 void publicDevice(JsonObjectConst d, JsonObject out) {
   const char* keys[]={"id","name","room","provider","host","channel"};
@@ -154,8 +134,8 @@ String encode(String s) {
 bool httpJson(JsonObjectConst d,const String& path,JsonDocument& result,const char* method="GET",const String& payload="",const String& authType="") {
   WiFiClient client;HTTPClient http;
   String url="http://"+d["host"].as<String>()+path;
-  if(!http.begin(client,url)){errorText="Nedostupná adresa.";return false;}
-  http.setConnectTimeout(2500);http.setTimeout(authType=="bridge"?12000:4000);http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+  if(!platformHttpBegin(http,client,url)){errorText="Nedostupná adresa.";return false;}
+  http.setTimeout(authType=="bridge"?12000:4000);http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   if(authType=="basic" && d["username"].as<String>().length() && d["password"].as<String>().length())
     http.setAuthorization(d["username"].as<const char*>(),d["password"].as<const char*>());
   if(authType=="bearer"||authType=="bridge")http.addHeader("Authorization","Bearer "+d["token"].as<String>());
@@ -256,7 +236,7 @@ void serveAsset(const char* mime,const char* data) {
 }
 void info(){
   if(!auth())return;
-  JsonDocument out;out["name"]="p5plug";out["platform"]="ESP32";out["limit"]=MAX_DEVICES;
+  JsonDocument out;out["name"]="p5plug";out["platform"]=platformName();out["limit"]=MAX_DEVICES;
   JsonArray a=out["providers"].to<JsonArray>();for(const char* p:providers)a.add(p);
   jsonReply(200,out.as<JsonVariantConst>());
 }
@@ -275,8 +255,13 @@ uint8_t keyUsage(const String& key){
 }
 void hidStatus(JsonDocument& out){
   JsonObject hid=out["hid"].to<JsonObject>();
-  hid["enabled"]=true;hid["available"]=tud_mounted();hid["busy"]=false;
+  hid["enabled"]=true;hid["available"]=hidMounted();hid["busy"]=false;
   hid["last"]=hidLast;
+#if PANDA_USB_VBUS_SENSE_PIN >= 0
+  hid["vbus_monitor"]=true;hid["vbus_present"]=usbVbusPresent();
+#else
+  hid["vbus_monitor"]=false;
+#endif
   if(keyUsage(PANDA_RECOVERY_KEY))hid["recovery_key"]=PANDA_RECOVERY_KEY;
 }
 void localHidAction(const String& action, JsonVariantConst steps){
@@ -306,17 +291,21 @@ void localHidAction(const String& action, JsonVariantConst steps){
     }else{replyError(400,"Neplatný krok makra.");return;}
   }
   if(!hasKey||total>5000){replyError(400,"Makro musí obsahovať kláves a trvať najviac 5 sekúnd.");return;}
-  if(!tud_mounted()){replyError(503,"USB klávesnica nie je pripojená k hostiteľovi.");return;}
-  recoveryKeyboard.releaseAll();
+  if(!hidMounted()){replyError(503,"USB klávesnica nie je pripojená k hostiteľovi.");return;}
+  if(!hidReport(0)){hidLast="error";replyError(502,"USB klávesnica nedostupná.");return;}
   for(size_t i=0;i<index;i++){
-    if(!tud_mounted()){recoveryKeyboard.releaseAll();hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
-    if(plan[i].key&&!recoveryKeyboard.pressRaw(plan[i].key)){
-      recoveryKeyboard.releaseAll();hidLast="error";replyError(502,"HID kláves nebolo možné odoslať.");return;
+    if(!hidMounted()){hidReport(0);hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+    if(plan[i].key&&!hidReport(plan[i].key)){
+      hidReport(0);hidLast="error";replyError(502,"HID kláves nebolo možné odoslať.");return;
     }
-    delay(plan[i].ms);
-    if(plan[i].key)recoveryKeyboard.releaseAll();
+    uint32_t start=millis();
+    while(uint32_t(millis()-start)<plan[i].ms){
+      if(!hidMounted()){hidReport(0);hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+      delay(1);
+    }
+    if(plan[i].key&&!hidReport(0)){hidLast="error";replyError(502,"Nepodarilo sa odoslať uvoľnenie klávesu.");return;}
   }
-  if(!tud_mounted()){hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+  if(!hidMounted()){hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
   // A local report attempt does not prove that the PS5 accepted the key.
   hidLast="reports_attempted";
   JsonDocument out;out["requested"]=action;out["accepted"]=true;out["reports_attempted"]=true;out["console_confirmed"]=false;
@@ -402,18 +391,17 @@ void setup(){
   String pwd=PANDA_PASSWORD;
   if(pwd.length()<12||pwd=="CHANGE-THIS-BEFORE-USE"){Serial.println("Nastav vlastné heslo v secrets.h.");return;}
   for(size_t i=0;i<pwd.length();i++)if(pwd[i]<33||pwd[i]>126){Serial.println("Heslo musí byť ASCII bez medzier.");return;}
-  if(!prefs.begin("pandahub",false)){Serial.println("NVS sa nedá otvoriť.");return;}
-  loadDb();
+  if(!storageBegin()||!loadDb()){Serial.println("Úložisko nie je dostupné alebo je konfigurácia poškodená.");return;}
 #if PANDA_ENABLE_USB_HID
-  recoveryKeyboard.begin();
-  USB.begin();
+  if(!hidBegin())Serial.println("USB klávesnica nedostupná.");
 #endif
-  WiFi.mode(WIFI_STA);WiFi.setHostname(PANDA_HOSTNAME);WiFi.setAutoReconnect(true);WiFi.begin(WIFI_SSID,WIFI_PASSWORD);
-  Serial.print("Pripájanie na Wi-Fi");
-  while(WiFi.status()!=WL_CONNECTED){delay(500);Serial.print(".");}
-  Serial.println();Serial.print("Hub: http://");Serial.println(WiFi.localIP());
+  wifiStart();
+  Serial.print("Hub: http://");Serial.println(WiFi.localIP());
+#if !P5_PICO
   configTime(0,0,NTP_HOST);
-  server.collectHeaders(requestHeaders,3);
+#endif
+  const char** headers=requestHeaders;
+  server.collectHeaders(headers,size_t(3));
   server.on("/",HTTP_GET,[]{serveAsset("text/html; charset=utf-8",ASSET_HTML);});
   server.on("/style.css",HTTP_GET,[]{serveAsset("text/css; charset=utf-8",ASSET_CSS);});
   server.on("/app.js",HTTP_GET,[]{serveAsset("text/javascript; charset=utf-8",ASSET_JS);});
@@ -423,6 +411,23 @@ void setup(){
   server.on("/api/devices",HTTP_GET,listDevices);
   server.on("/api/devices",HTTP_POST,addDevice);
   server.onNotFound(other);
-  server.begin();
+  hubConfigured=true;
 }
-void loop(){server.handleClient();delay(2);}
+void loop(){
+  if(!hubConfigured){delay(100);return;}
+#if PANDA_ENABLE_USB_HID
+  hidMaintain();
+#endif
+  wifiMaintain();
+  if(WiFi.status()==WL_CONNECTED){
+    if(!serverStarted){
+      server.begin();serverStarted=true;
+      Serial.print("Hub: http://");Serial.println(WiFi.localIP());
+    }
+    server.handleClient();
+  }else if(serverStarted){
+    server.stop();
+    serverStarted=false;
+  }
+  delay(2);
+}
