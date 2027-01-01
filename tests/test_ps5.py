@@ -134,7 +134,7 @@ class PS5Tests(unittest.TestCase):
     @patch("app.ps5.PS5.pairing_elf")
     def test_zero_console_id_uses_linked_account(self, elf, run, access, sleep):
         elf.return_value = {"pin": "01234567", "account": "AAAAAAAAAAA="}
-        with self.assertRaisesRegex(ReactorError, "Neaktivovaný / Offline"):
+        with self.assertRaisesRegex(ReactorError, "Not activated / Offline"):
             self.ps5.action({"action": "auto_pair"})
         run.assert_not_called()
         self.ps5.action({"action": "manual_link", "account": "42"})

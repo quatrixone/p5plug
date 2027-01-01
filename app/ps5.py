@@ -67,12 +67,12 @@ class PS5:
     @staticmethod
     def account_id(account):
         if not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,20}|[A-Za-z0-9+/]{11}=", account):
-            raise ValueError("Zadaj číselné ID účtu PSN alebo Base64.")
+            raise ValueError("Enter a decimal or Base64 PSN account ID.")
         if account.isdigit() and int(account) >= 2**64:
-            raise ValueError("Neplatné ID účtu PSN.")
+            raise ValueError("Invalid PSN account ID.")
         raw = int(account).to_bytes(8, "little") if account.isdigit() else base64.b64decode(account)
         if not any(raw):
-            raise ValueError("ID účtu PSN nesmie byť nulové.")
+            raise ValueError("The PSN account ID cannot be zero.")
         return base64.b64encode(raw).decode("ascii")
 
     def selected_account(self, data):
@@ -81,7 +81,7 @@ class PS5:
     def pair(self, data):
         account, pin = self.account_id(self.selected_account(data)), data.get("pin")
         if not isinstance(pin, str) or not re.fullmatch("[0-9]{8}", pin):
-            raise ValueError("Zadaj osemmiestny kód z PS5.")
+            raise ValueError("Enter the eight-digit code from the PS5.")
         ip = self.profile["ip"]
         self.stop()
         for attempt in range(3):
@@ -96,22 +96,22 @@ class PS5:
                 time.sleep(1.5 * (attempt + 1))
                 continue
             messages = {
-                b"search": "PS5 neodpovedá na požiadavku párovania. Skontroluj Remote Play a UDP port 9295.",
-                b"account": "PS5 odmietla ID účtu. Skontroluj aktívneho používateľa a jeho PSN ID.",
-                b"registration": "PS5 odmietla registráciu. Skontroluj PIN a účet aktívneho používateľa.",
-                b"busy": "PS5 už používa Remote Play. Odpoj druhého klienta a skús to znova.",
-                b"refused": "PS5 odmietla registráciu. Skontroluj stav účtu a Remote Play.",
+                b"search": "PS5 did not answer the pairing request. Check Remote Play and UDP port 9295.",
+                b"account": "PS5 rejected the account ID. Check the active user and their PSN ID.",
+                b"registration": "PS5 rejected registration. Check the PIN and the active user account.",
+                b"busy": "PS5 is already using Remote Play. Disconnect the other client and try again.",
+                b"refused": "PS5 rejected registration. Check the account and Remote Play settings.",
             }
-            raise ReactorError(messages.get(reason, "Párovanie zlyhalo. Skontroluj účet a PIN."))
+            raise ReactorError(messages.get(reason, "Pairing failed. Check the account and PIN."))
         key = bytes.fromhex(response["regist_key"]).decode("ascii")
         morning = response["rp_key"]
         if not re.fullmatch("[a-fA-F0-9]{1,16}", key) or not re.fullmatch("[a-fA-F0-9]{32}", morning):
-            raise ReactorError("Neplatná odpoveď PS5.")
+            raise ReactorError("Invalid PS5 response.")
         self.save({"ip": ip, "key": key, "morning": morning})
 
     def pairing_elf(self, file):
         if not file.is_file():
-            raise ReactorError(f"Chýba {file.name} na hube.", 503)
+            raise ReactorError(f"The hub is missing {file.name}.", 503)
         try:
             with socket.create_connection((self.profile["ip"], 9021), timeout=5) as sock:
                 sock.sendall(file.read_bytes())
@@ -134,8 +134,8 @@ class PS5:
                     elif account and re.search(rb"(?m)^Activated: (yes|already)\r?\n", output):
                         return {"account": account[1].decode()}
         except OSError:
-            raise ReactorError("PS5 neodpovedala na porte 9021. Skontroluj, či je zapnutá a či beží ELF loader.") from None
-        raise ReactorError("PS5 nevrátila platné údaje. Skontroluj aktívneho používateľa a Remote Play.")
+            raise ReactorError("PS5 did not respond on port 9021. Check that the console is on and the ELF loader is running.") from None
+        raise ReactorError("PS5 returned invalid data. Check the active user and Remote Play.")
 
     def activate(self, account):
         if not account:
@@ -143,7 +143,7 @@ class PS5:
             return
         account = self.account_id(account)
         if not ACTIVATE_ELF.is_file():
-            raise ReactorError("Chýba offact.elf na hube.", 503)
+            raise ReactorError("The hub is missing offact.elf.", 503)
         path = "/data/.p5manager-offact"
         try:
             with ftplib.FTP() as ftp:
@@ -159,11 +159,11 @@ class PS5:
                         if not str(error).startswith("550"):
                             raise
         except ftplib.all_errors:
-            raise ReactorError("Nepodarilo sa preniesť ID účtu cez FTP na porte 2120.") from None
+            raise ReactorError("Could not send the account ID via FTP on port 2120.") from None
 
     def pairing_action(self, data):
         if self.status()["connected"]:
-            raise ReactorError("Pred párovaním odpoj ovládač.", 409)
+            raise ReactorError("Disconnect the controller before pairing.", 409)
         action = data["action"]
         if action == "forget":
             self.save({"ip": self.profile["ip"]})
@@ -173,13 +173,13 @@ class PS5:
             return
         if action == "pair_pin":
             if not self.status()["pin_ready"]:
-                raise ReactorError("Platnosť kódu vypršala. Načítaj nový PIN.", 409)
+                raise ReactorError("The code expired. Get a new PIN.", 409)
             self.pair(self.pending[1])
             return
         self.pending = None
         if action in ("activate", "activate_pair"):
             if action == "activate_pair" and not PIN_ELF.is_file():
-                raise ReactorError("Chýba rp-get-pin.elf na hube.", 503)
+                raise ReactorError("The hub is missing rp-get-pin.elf.", 503)
             self.activate(self.selected_account(data))
             if action == "activate":
                 return
@@ -188,7 +188,7 @@ class PS5:
         if pair["account"] == "AAAAAAAAAAA=":
             linked = self.selected_account(data)
             if not linked:
-                raise ReactorError("PS5 nemá ID účtu. Prepoj účet PSN a vyber Neaktivovaný / Offline.", 409)
+                raise ReactorError("The PS5 has no account ID. Link a PSN account and select Not activated / Offline.", 409)
             pair["account"] = self.account_id(linked)
         else:
             self.account_id(pair["account"])
@@ -207,20 +207,20 @@ class PS5:
     def expect(self, value, timeout):
         if not select.select([self.pad.stdout], [], [], timeout)[0] or self.pad.stdout.readline() != value:
             self.stop()
-            raise ReactorError("Remote Play sa prerušilo alebo PS5 neodpovedala.")
+            raise ReactorError("Remote Play disconnected or the PS5 did not respond.")
 
     def action(self, data):
         action = data.get("action")
         if action == "save":
             ip = ipaddress.IPv4Address(str(data.get("ip", "")))
             if not any(ip in ipaddress.IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
-                raise ValueError("Zadaj lokálnu IPv4 adresu PS5.")
+                raise ValueError("Enter a local IPv4 address for the PS5.")
             if str(ip) != self.profile.get("ip"):
                 self.stop()
                 self.save({"ip": str(ip)})
         elif action in ("sony_link", "sony_unlink", "manual_link", "manual_unlink"):
             if not self.profile.get("ip"):
-                raise ReactorError("Najprv ulož IP adresu PS5.", 409)
+                raise ReactorError("Save the PS5 IP address first.", 409)
             profile = self.profile.copy()
             if action == "sony_link":
                 profile["sony_id"] = self.account_id(sony.exchange(data.get("redirect_url")))
@@ -235,15 +235,15 @@ class PS5:
             self.stop()
         elif action not in ("pair", "wake", "connect", "tap", "auto_pair", "activate_pair",
                             "activate", "get_pin", "pair_pin", "forget"):
-            raise ValueError("Neznáma akcia PS5.")
+            raise ValueError("Unknown PS5 action.")
         elif not self.profile:
-            raise ReactorError("Najprv ulož IP adresu PS5.", 409)
+            raise ReactorError("Save the PS5 IP address first.", 409)
         elif not self.status()["ready"]:
-            raise ReactorError("Klient Chiaki ešte nie je dostupný.", 503)
+            raise ReactorError("The Chiaki client is unavailable.", 503)
         elif action in ("pair", "auto_pair", "activate_pair", "activate", "get_pin", "pair_pin", "forget"):
             self.pairing_action(data)
         elif "key" not in self.profile:
-            raise ReactorError("Najprv spáruj PS5.", 409)
+            raise ReactorError("Pair the PS5 first.", 409)
         elif action == "wake":
             self.wake()
         elif action == "connect":
@@ -256,9 +256,9 @@ class PS5:
         else:
             button = data.get("button")
             if not isinstance(button, str) or button not in BUTTONS:
-                raise ValueError("Neplatné tlačidlo.")
+                raise ValueError("Invalid button.")
             if not self.status()["connected"]:
-                raise ReactorError("Najprv pripoj ovládač.", 409)
+                raise ReactorError("Connect the controller first.", 409)
             self.pad.stdin.write((button + "\n").encode())
             self.pad.stdin.flush()
             self.expect(b"sent\n", 3)
@@ -266,12 +266,12 @@ class PS5:
 
     def payload(self, stream, size):
         if not self.profile:
-            raise ReactorError("Najprv ulož IP adresu PS5.", 409)
+            raise ReactorError("Save the PS5 IP address first.", 409)
         if not 0 < size <= MAX_PAYLOAD:
-            raise ValueError("Súbor musí mať najviac 16 MiB.")
+            raise ValueError("The file must be at most 16 MiB.")
         data = stream.read(size)
         if len(data) != size:
-            raise ValueError("Neúplný súbor.")
+            raise ValueError("Incomplete file.")
         with socket.create_connection((self.profile["ip"], 9021), timeout=12) as sock:
             sock.sendall(data)
             sock.shutdown(socket.SHUT_WR)
@@ -279,20 +279,20 @@ class PS5:
 
     def request(self, handler, upload):
         if not self.lock.acquire(blocking=False):
-            raise ReactorError("Prebieha iná operácia PS5.", 409)
+            raise ReactorError("Another PS5 operation is in progress.", 409)
         try:
             if upload:
                 if handler.headers.get("Content-Type") != "application/octet-stream":
-                    raise ValueError("Očakávam binárny súbor.")
+                    raise ValueError("Expected a binary file.")
                 handler.connection.settimeout(30)
                 return self.payload(handler.rfile, int(handler.headers.get("Content-Length", "0")))
             data = handler.body()
             if not isinstance(data, dict):
-                raise ValueError("Očakávam JSON objekt.")
+                raise ValueError("Expected a JSON object.")
             return self.action(data)
         except (OSError, subprocess.SubprocessError, json.JSONDecodeError, KeyError, UnicodeError):
             if not upload:
                 self.stop()
-            raise ReactorError("PS5 alebo klient neodpovedá. Skontroluj pripojenie a dostupnosť služby.") from None
+            raise ReactorError("The PS5 or client did not respond. Check the connection and service status.") from None
         finally:
             self.lock.release()

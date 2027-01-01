@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
-<html lang="sk">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,34 +15,34 @@ const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
     <form id="loginForm" class="console-panel">
       <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
 
-      <h1>Prihlásenie</h1>
-      <label>Meno<input name="username" autocomplete="username" required value="admin"></label>
-      <label>Heslo<input name="password" type="password" autocomplete="current-password" required></label>
+      <h1>Sign in</h1>
+      <label>Username<input name="username" autocomplete="username" required value="admin"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <p id="loginError" role="alert"></p>
-      <button class="button primary">Prihlásiť sa</button>
+      <button class="button primary">Sign in</button>
     </form>
   </main>
   <div class="shell" hidden>
     <aside class="sidebar">
       <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
 
-      <nav aria-label="Hlavná navigácia">
+      <nav aria-label="Main navigation">
         <a href="#dashboard" data-tab="dashboard">Dashboard</a>
         <a href="#remoteplay" data-tab="remoteplay">Remote Play</a>
-        <a href="#payloads" data-tab="payloads">Payloady</a>
+        <a href="#payloads" data-tab="payloads">Payloads</a>
         <a href="#console" data-tab="console">PlayStation</a>
-        <a href="#devices" data-tab="devices">Zásuvky</a>
+        <a href="#devices" data-tab="devices">Plugs</a>
       </nav>
-      <div class="hub-panel"><span class="led"></span><div><b id="hubName">Pripájanie</b><small id="hubPlatform">Lokálny hub</small></div></div>
+      <div class="hub-panel"><span class="led"></span><div><b id="hubName">Connecting</b><small id="hubPlatform">Local hub</small></div></div>
 
-      <button id="logout" class="button secondary" hidden>Odhlásiť sa</button>
+      <button id="logout" class="button secondary" hidden>Sign out</button>
     </aside>
     <main>
       <header class="topbar">
         <h1 id="pageTitle">Dashboard</h1>
         <div class="actions">
-          <button id="refresh" class="button secondary" type="button">↻ Obnoviť</button>
-          <button id="add" class="button primary" type="button" hidden>＋ Pridať zásuvku</button>
+          <button id="refresh" class="button secondary" type="button">↻ Refresh</button>
+          <button id="add" class="button primary" type="button" hidden>＋ Add plug</button>
         </div>
       </header>
       <section id="dashboard" data-page>
@@ -52,21 +52,21 @@ const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
             <p id="overviewState" class="subtitle"></p>
             <div class="console-actions">
               <a class="button primary" id="overviewRemote" href="#remoteplay" hidden>Remote Play</a>
-              <a class="button secondary" href="#console">Ovládanie</a>
-              <a class="button secondary" id="overviewPayload" href="#payloads" hidden>Payloady</a>
+              <a class="button secondary" href="#console">Controls</a>
+              <a class="button secondary" id="overviewPayload" href="#payloads" hidden>Payloads</a>
             </div>
           </article>
           <article class="console-panel">
-            <h2>Zásuvky</h2>
-            <p id="lastUpdate" class="subtitle">Čakám na načítanie</p>
-            <div class="console-actions"><a class="button secondary" href="#devices">Zobraziť zásuvky</a></div>
+            <h2>Plugs</h2>
+            <p id="lastUpdate" class="subtitle">Waiting for data</p>
+            <div class="console-actions"><a class="button secondary" href="#devices">View plugs</a></div>
           </article>
         </div>
-        <section class="summary" aria-label="Prehľad">
-        <article class="metric"><span class="metric-label">Zariadenia</span><strong id="total">—</strong><small>Pridané do hubu</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot green"></span> Zapnuté</span><strong id="onCount">—</strong><small>Potvrdený stav</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot gray"></span> Vypnuté</span><strong id="offCount">—</strong><small>Potvrdený stav</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot orange"></span> Nedostupné</span><strong id="unknownCount">—</strong><small>Bez potvrdenia</small></article>
+        <section class="summary" aria-label="Overview">
+        <article class="metric"><span class="metric-label">Devices</span><strong id="total">—</strong><small>Added to hub</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot green"></span> On</span><strong id="onCount">—</strong><small>Confirmed state</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot gray"></span> Off</span><strong id="offCount">—</strong><small>Confirmed state</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot orange"></span> Unavailable</span><strong id="unknownCount">—</strong><small>Unconfirmed</small></article>
       </section>
 
       </section>
@@ -76,101 +76,101 @@ const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
         <fieldset id="ps5Controls">
           <section id="remoteplay" data-page hidden>
             <div class="console-panel">
-              <h2>Nastavenia PS5</h2>
+              <h2>PS5 settings</h2>
               <form id="ps5Settings" class="form-grid">
-              <label>IP adresa PS5<input id="ps5Ip" required maxlength="15" placeholder="192.168.1.50"></label>
-              <button class="button secondary">Uložiť adresu</button>
+              <label>PS5 IP address<input id="ps5Ip" required maxlength="15" placeholder="192.168.1.50"></label>
+              <button class="button secondary">Save address</button>
             </form>
 
             </div>
             <div class="console-panel">
-              <h2>Spárovať PS5 pre Remote Play</h2>
-              <div class="console-actions" role="group" aria-label="Stav účtu">
-                <button class="button primary" type="button" id="activated" aria-pressed="true">PSN aktivovaný</button>
-                <button class="button secondary" type="button" id="offline" aria-pressed="false">Neaktivovaný / Offline</button>
+              <h2>Pair PS5 for Remote Play</h2>
+              <div class="console-actions" role="group" aria-label="Account status">
+                <button class="button primary" type="button" id="activated" aria-pressed="true">PSN activated</button>
+                <button class="button secondary" type="button" id="offline" aria-pressed="false">Not activated / Offline</button>
               </div>
-              <div class="console-actions" role="group" aria-label="Spôsob párovania">
-                <button class="button primary" type="button" id="automatic" aria-pressed="true">Jailbreak · Automaticky</button>
-                <button class="button secondary" type="button" id="manual" aria-pressed="false">Bez jailbreaku · Ručne</button>
+              <div class="console-actions" role="group" aria-label="Pairing method">
+                <button class="button primary" type="button" id="automatic" aria-pressed="true">Jailbreak · Automatic</button>
+                <button class="button secondary" type="button" id="manual" aria-pressed="false">No jailbreak · Manual</button>
               </div>
               <p id="pairInfo" class="subtitle"></p>
               <div id="autoPair">
-                <button class="button primary" id="pairNow" type="button">Spárovať jedným kliknutím</button>
+                <button class="button primary" id="pairNow" type="button">Pair in one click</button>
                 <details id="pairSteps">
-                  <summary>Jednotlivé kroky</summary>
+                  <summary>Individual steps</summary>
                   <div class="console-actions">
-                    <button class="button secondary" type="button" id="activateAccount">Skontrolovať / aktivovať účet</button>
-                    <button class="button secondary" type="button" id="getPin">Získať PIN z PS5</button>
-                    <button class="button secondary" type="button" id="pairPin">Spárovať získaným PIN-om</button>
+                    <button class="button secondary" type="button" id="activateAccount">Check / activate account</button>
+                    <button class="button secondary" type="button" id="getPin">Get PIN from PS5</button>
+                    <button class="button secondary" type="button" id="pairPin">Pair with retrieved PIN</button>
                   </div>
                 </details>
               </div>
               <div id="accountDetails">
-                <h3>Účet PSN</h3>
+                <h3>PSN account</h3>
                 <div class="console-actions">
                   <a class="button primary" id="sonyLogin" target="_blank" rel="noopener noreferrer">Open Sony login</a>
-                  <button type="button" class="button secondary" id="manualAccount" aria-controls="manualAccountForm" aria-expanded="false">Zadať PSN ID ručne</button>
-                  <button type="button" class="button secondary" id="sonyForget" hidden>Odpojiť účet</button>
+                  <button type="button" class="button secondary" id="manualAccount" aria-controls="manualAccountForm" aria-expanded="false">Enter PSN ID manually</button>
+                  <button type="button" class="button secondary" id="sonyForget" hidden>Unlink account</button>
                 </div>
                 <p id="sonyStatus" class="help" role="status"></p>
                 <form id="sonyForm" class="form-grid" hidden>
-                  <label class="wide">Návratová URL po prihlásení
+                  <label class="wide">Redirect URL after sign-in
                     <input type="url" id="sonyUrl" required autocomplete="off" spellcheck="false" maxlength="4096" placeholder="https://remoteplay.dl.playstation.net/remoteplay/redirect?code=…">
                   </label>
-                  <button class="button primary wide">Prepojiť účet</button>
+                  <button class="button primary wide">Link account</button>
                 </form>
                 <form id="manualAccountForm" class="form-grid" hidden>
-                  <label>ID účtu PSN<input id="ps5Account" required maxlength="20" placeholder="Číslo alebo Base64" autocomplete="off" spellcheck="false"></label>
-                  <button class="button primary">Prepojiť účet</button>
+                  <label>PSN account ID<input id="ps5Account" required maxlength="20" placeholder="Decimal or Base64" autocomplete="off" spellcheck="false"></label>
+                  <button class="button primary">Link account</button>
                 </form>
               </div>
               <form id="ps5Pair" class="form-grid" hidden>
-                <label>Kód z PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4}" maxlength="9" placeholder="1234 5678" autocomplete="off"></label>
-                <button class="button primary">Spárovať cez PIN</button>
+                <label>Code from PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4}" maxlength="9" placeholder="1234 5678" autocomplete="off"></label>
+                <button class="button primary">Pair with PIN</button>
               </form>
-              <button id="forgetPair" class="button secondary" type="button" hidden>Odstrániť párovanie</button>
+              <button id="forgetPair" class="button secondary" type="button" hidden>Remove pairing</button>
             </div>
             <div class="console-panel">
-              <h2>Ovládač</h2>
+              <h2>Controller</h2>
               <div class="console-actions">
-              <button class="button secondary" data-ps5="wake">Prebudiť PS5</button>
-              <button class="button secondary" data-ps5="connect">Pripojiť ovládač</button>
-              <button class="button secondary" data-ps5="stop">Odpojiť</button>
+              <button class="button secondary" data-ps5="wake">Wake PS5</button>
+              <button class="button secondary" data-ps5="connect">Connect controller</button>
+              <button class="button secondary" data-ps5="stop">Disconnect</button>
             </div>
             <div id="ps5Pad" hidden><div class="console-actions" id="ps5Buttons"></div></div>
 
             </div>
           </section>
           <section id="payloads" data-page hidden class="console-panel">
-            <h2>Odoslať súbor na PS5</h2>
+            <h2>Send file to PS5</h2>
             <form id="ps5Payload" class="form-grid">
-              <label>Payload pre PS5 (.elf alebo .bin)<input id="ps5File" type="file" accept=".elf,.bin" required></label>
-              <button class="button primary">Odoslať payload</button>
-              <p class="help wide">Na konzole musí bežať prijímač payloadov na porte 9021.</p>
+              <label>PS5 payload (.elf or .bin)<input id="ps5File" type="file" accept=".elf,.bin" required></label>
+              <button class="button primary">Send payload</button>
+              <p class="help wide">The console needs a payload loader on port 9021.</p>
             </form>
 
           </section>
         </fieldset>
       </section>
-      <section class="console-panel" id="console" data-page hidden aria-label="Ovládanie PlayStation">
+      <section class="console-panel" id="console" data-page hidden aria-label="PlayStation controls">
         <div class="console-head">
-          <div class="console-title"><span class="console-icon" aria-hidden="true">⌁</span><div><h2 id="consoleTitle">PlayStation</h2><p id="consoleState">Pripájanie k PS Reactor…</p></div></div>
-          <a class="button secondary" id="reactorLink" target="_blank" rel="noopener noreferrer" hidden>Otvoriť PS Reactor ↗</a>
+          <div class="console-title"><span class="console-icon" aria-hidden="true">⌁</span><div><h2 id="consoleTitle">PlayStation</h2><p id="consoleState">Connecting to PS Reactor…</p></div></div>
+          <a class="button secondary" id="reactorLink" target="_blank" rel="noopener noreferrer" hidden>Open PS Reactor ↗</a>
         </div>
         <div class="console-info" id="consoleInfo" hidden>
           <div><small>Reactor</small><strong id="reactorVersion">—</strong></div>
-          <div><small>Automatický pass</small><strong id="autoPass">—</strong></div>
-          <div><small>Aktívna operácia</small><strong id="reactorHolder">—</strong></div>
-          <div><small>Posledný výsledok</small><strong id="reactorResult">—</strong></div>
+          <div><small>Automatic pass</small><strong id="autoPass">—</strong></div>
+          <div><small>Current operation</small><strong id="reactorHolder">—</strong></div>
+          <div><small>Last result</small><strong id="reactorResult">—</strong></div>
         </div>
         <div id="consoleActions" class="console-actions">
-          <button class="button primary" data-action="wake" disabled>Prebudiť</button>
-          <button class="button secondary" data-action="rest" disabled>Režim odpočinku</button>
-          <button class="button secondary" data-action="restart" disabled>Reštartovať</button>
-          <button class="button secondary" data-action="bt_wake" disabled hidden>Zapnúť cez Bluetooth</button>
-          <button class="button secondary" data-action="recovery_key" disabled hidden>Odoslať kláves obnovy</button>
+          <button class="button primary" data-action="wake" disabled>Wake</button>
+          <button class="button secondary" data-action="rest" disabled>Rest mode</button>
+          <button class="button secondary" data-action="restart" disabled>Restart</button>
+          <button class="button secondary" data-action="bt_wake" disabled hidden>Power on via Bluetooth</button>
+          <button class="button secondary" data-action="recovery_key" disabled hidden>Send recovery key</button>
           <div id="hidControls" hidden>
-            <label for="hidKey">USB klávesnica</label>
+            <label for="hidKey">USB keyboard</label>
             <select id="hidKey">
               <option value="enter">Enter</option><option value="escape">Esc</option><option value="space">Space</option>
               <option value="tab">Tab</option><option value="backspace">Backspace</option>
@@ -179,62 +179,62 @@ const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
               <option value="f5">F5</option><option value="f6">F6</option><option value="f7">F7</option><option value="f8">F8</option>
               <option value="f9">F9</option><option value="f10">F10</option><option value="f11">F11</option><option value="f12">F12</option>
             </select>
-            <button class="button secondary" data-action="hid_macro" disabled>Odoslať kláves</button>
+            <button class="button secondary" data-action="hid_macro" disabled>Send key</button>
           </div>
-          <button class="button secondary" data-action="auto_on" disabled>Zapnúť auto pass</button>
-          <button class="button secondary" data-action="auto_off" disabled>Pozastaviť auto pass</button>
-          <button class="button secondary" data-action="stop_pass" disabled>Zastaviť pass</button>
+          <button class="button secondary" data-action="auto_on" disabled>Enable auto pass</button>
+          <button class="button secondary" data-action="auto_off" disabled>Pause auto pass</button>
+          <button class="button secondary" data-action="stop_pass" disabled>Stop pass</button>
         </div>
         <p id="consoleNotice" role="status" hidden></p>
-        <div class="console-plugins" id="consolePlugins" hidden><h3>Pluginy Reactor</h3><div id="pluginList"></div></div>
-        <p class="console-warning">Nevypínaj napájanie bežiacej konzoly ani v režime odpočinku. Zásuvka nenahrádza bezpečné vypnutie konzoly.</p>
+        <div class="console-plugins" id="consolePlugins" hidden><h3>Reactor plugins</h3><div id="pluginList"></div></div>
+        <p class="console-warning">Keep the console powered while running or in rest mode. Shut it down safely before switching off the plug.</p>
       </section>
 
-      <section id="devices" data-page hidden aria-label="Zoznam zásuviek">
-        <div class="section-head"><h2>Zariadenia</h2><div class="filters"><label for="filter" class="sr-only">Filtrovať stav</label><select id="filter"><option value="all">Všetky zariadenia</option><option value="on">Zapnuté</option><option value="off">Vypnuté</option><option value="unknown">Nedostupné</option></select></div></div>
+      <section id="devices" data-page hidden aria-label="Plug list">
+        <div class="section-head"><h2>Devices</h2><div class="filters"><label for="filter" class="sr-only">Filter by state</label><select id="filter"><option value="all">All devices</option><option value="on">On</option><option value="off">Off</option><option value="unknown">Unavailable</option></select></div></div>
         <p id="notice" role="status" hidden></p>
         <div id="grid" class="grid" aria-live="polite"></div>
-        <div id="empty" class="empty" hidden><div class="plug-icon" aria-hidden="true"></div><h3>Zatiaľ tu nemáš zásuvky</h3><p>Pridaj zásuvku podľa IP adresy alebo si vytvor testovaciu simuláciu.</p><button class="button primary" id="emptyAdd">＋ Pridať zariadenie</button></div>
+        <div id="empty" class="empty" hidden><div class="plug-icon" aria-hidden="true"></div><h3>No plugs yet</h3><p>Add a plug by IP address or create a simulated plug.</p><button class="button primary" id="emptyAdd">＋ Add device</button></div>
       </section>
 
     </main>
   </div>
   <dialog id="dialog">
     <form id="deviceForm">
-      <div class="dialog-head"><div><p class="eyebrow">NOVÉ ZARIADENIE</p><h2>Pridať zásuvku</h2></div><button id="close" class="icon-button" type="button" aria-label="Zavrieť">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow">NEW DEVICE</p><h2>Add plug</h2></div><button id="close" class="icon-button" type="button" aria-label="Close">×</button></div>
       <div class="form-grid">
-        <label>Názov<input name="name" required maxlength="64" placeholder="Napr. Pracovný stôl"></label>
-        <label>Miestnosť<input name="room" maxlength="64" placeholder="Pracovňa"></label>
-        <label class="wide">Konektor<select name="provider" id="provider"></select></label>
+        <label>Name<input name="name" required maxlength="64" placeholder="e.g. Desk"></label>
+        <label>Room<input name="room" maxlength="64" placeholder="Office"></label>
+        <label class="wide">Connector<select name="provider" id="provider"></select></label>
         <p class="wide help" id="providerHelp"></p>
-        <label class="wide field" data-for="shelly1 shelly2 tasmota tuya home_assistant homey bridge">IP adresa / port<input name="host" maxlength="64" placeholder="192.168.1.50" required></label>
-        <label class="field" data-for="shelly1 shelly2 tasmota tuya">Kanál / DPS<input name="channel" type="number" min="0" max="255" required></label>
-        <label class="field" data-for="tuya">Verzia protokolu<select name="version"><option>3.1</option><option>3.2</option><option selected>3.3</option><option>3.4</option><option>3.5</option></select></label>
-        <label class="wide field" data-for="tuya home_assistant homey bridge">ID zariadenia / entita<input name="device_id" maxlength="128" required placeholder="switch.zasuvka"></label>
-        <div class="wide field" data-for="matter"><label>Spárovaná Matter zásuvka<select id="matterOutlet" name="matter_outlet" required></select></label><div class="actions"><button type="button" class="button secondary" id="matterReload">Načítať zásuvky</button><button type="button" class="button secondary" id="matterPair">Spárovať Matter</button></div><p class="help" id="matterListStatus" role="status"></p></div>
+        <label class="wide field" data-for="shelly1 shelly2 tasmota tuya home_assistant homey bridge">IP address / port<input name="host" maxlength="64" placeholder="192.168.1.50" required></label>
+        <label class="field" data-for="shelly1 shelly2 tasmota tuya">Channel / DPS<input name="channel" type="number" min="0" max="255" required></label>
+        <label class="field" data-for="tuya">Protocol version<select name="version"><option>3.1</option><option>3.2</option><option selected>3.3</option><option>3.4</option><option>3.5</option></select></label>
+        <label class="wide field" data-for="tuya home_assistant homey bridge">Device ID / entity<input name="device_id" maxlength="128" required placeholder="switch.zasuvka"></label>
+        <div class="wide field" data-for="matter"><label>Paired Matter plug<select id="matterOutlet" name="matter_outlet" required></select></label><div class="actions"><button type="button" class="button secondary" id="matterReload">Load plugs</button><button type="button" class="button secondary" id="matterPair">Pair Matter device</button></div><p class="help" id="matterListStatus" role="status"></p></div>
         <label class="wide field" data-for="tuya">Local Key<input name="local_key" type="password" maxlength="16" minlength="16" autocomplete="off" required></label>
-        <label class="field" data-for="shelly1 shelly2 tasmota">Používateľ (voliteľné)<input name="username" maxlength="64" autocomplete="off"></label>
-        <label class="field" data-for="shelly1 shelly2 tasmota">Heslo (voliteľné)<input name="password" type="password" maxlength="128" autocomplete="off"></label>
-        <label class="wide field" data-for="home_assistant homey bridge">API token / heslo hubu<input name="token" type="password" maxlength="512" autocomplete="off" required></label>
+        <label class="field" data-for="shelly1 shelly2 tasmota">Username (optional)<input name="username" maxlength="64" autocomplete="off"></label>
+        <label class="field" data-for="shelly1 shelly2 tasmota">Password (optional)<input name="password" type="password" maxlength="128" autocomplete="off"></label>
+        <label class="wide field" data-for="home_assistant homey bridge">API token / hub password<input name="token" type="password" maxlength="512" autocomplete="off" required></label>
       </div>
       <p class="error" id="formError" role="alert" hidden></p>
-      <div class="dialog-actions"><button class="button secondary" id="cancel" type="button">Zrušiť</button><button class="button primary" id="save" type="submit">Pridať zásuvku</button></div>
+      <div class="dialog-actions"><button class="button secondary" id="cancel" type="button">Cancel</button><button class="button primary" id="save" type="submit">Add plug</button></div>
     </form>
   </dialog>
   <dialog id="matterDialog">
     <form id="matterForm">
-      <div class="dialog-head"><div><h2>Spárovať Matter zásuvku</h2><p class="help">V Google Home otvor nastavenia Matter zariadenia a vytvor nový párovací kód.</p></div><button type="button" class="icon-button" id="matterClose" aria-label="Zavrieť">×</button></div>
+      <div class="dialog-head"><div><h2>Pair a Matter plug</h2><p class="help">Open the Matter device settings in Google Home and generate a new pairing code.</p></div><button type="button" class="icon-button" id="matterClose" aria-label="Close">×</button></div>
       <div class="form-grid">
-        <label class="wide">Matter pairing code<input name="code" required maxlength="253" placeholder="MT:… / 11- alebo 21-miestny kód" autocomplete="off"></label>
-        <label class="wide"><span>Spôsob párovania</span><select name="network_only" id="matterMode"><option value="true">Už pripojené k sieti (Multi-Admin)</option><option value="false">Nové Wi-Fi zariadenie (BLE)</option></select></label>
+        <label class="wide">Matter pairing code<input name="code" required maxlength="253" placeholder="MT:… / 11 or 21 digit code" autocomplete="off"></label>
+        <label class="wide"><span>Pairing method</span><select name="network_only" id="matterMode"><option value="true">Already on the network (Multi-Admin)</option><option value="false">New Wi-Fi device (BLE)</option></select></label>
         <label class="wide" id="matterWifi" hidden>Wi-Fi SSID<input name="ssid" maxlength="32" autocomplete="off" disabled></label>
-        <label class="wide" id="matterPassword" hidden>Wi-Fi heslo<input name="password" maxlength="64" type="password" autocomplete="off" disabled></label>
+        <label class="wide" id="matterPassword" hidden>Wi-Fi password<input name="password" maxlength="64" type="password" autocomplete="off" disabled></label>
       </div>
       <p class="help" id="matterPairStatus" role="status"></p>
-      <div class="dialog-actions"><button type="button" class="button secondary" id="matterCancel">Zrušiť</button><button type="submit" class="button primary" id="matterSubmit">Spárovať</button></div>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="matterCancel">Cancel</button><button type="submit" class="button primary" id="matterSubmit">Pair</button></div>
     </form>
   </dialog>
-  <template id="cardTemplate"><article class="device-card"><div class="device-top"><div class="plug-icon" aria-hidden="true"></div><span class="status"></span></div><h3 class="name"></h3><p class="room"></p><div class="detail"><span class="provider"></span><span class="power"></span></div><div class="device-bottom"><div><small>Napájanie</small><strong class="powerText"></strong></div><button class="toggle" role="switch" aria-checked="false" aria-label="Zmeniť stav zásuvky"><span></span></button></div><div class="card-footer"><button class="text-button check" type="button">Overiť stav</button><button class="text-button copy-id" type="button">ID</button><button class="text-button remove" type="button">Odstrániť</button></div><p class="device-error" hidden></p></article></template>
+  <template id="cardTemplate"><article class="device-card"><div class="device-top"><div class="plug-icon" aria-hidden="true"></div><span class="status"></span></div><h3 class="name"></h3><p class="room"></p><div class="detail"><span class="provider"></span><span class="power"></span></div><div class="device-bottom"><div><small>Power</small><strong class="powerText"></strong></div><button class="toggle" role="switch" aria-checked="false" aria-label="Toggle plug"><span></span></button></div><div class="card-footer"><button class="text-button check" type="button">Check status</button><button class="text-button copy-id" type="button">ID</button><button class="text-button remove" type="button">Remove</button></div><p class="device-error" hidden></p></article></template>
 </body>
 </html>
 )PANDA";
@@ -307,16 +307,16 @@ main { min-width: 0; }
 )PANDA";
 const char ASSET_JS[] PROGMEM = R"PANDA('use strict';
 const $=id=>document.getElementById(id);
-const labels={demo:'Simulácia',shelly1:'Shelly Gen1',shelly2:'Shelly Gen2+',tasmota:'Tasmota',tuya:'Tuya / Smart Life',home_assistant:'Home Assistant',homey:'Homey Pro',bridge:'p5plug Hub',matter:'Matter'};
-const helps={demo:'Virtuálna zásuvka na testovanie bez hardvéru.',shelly1:'Staršie zariadenia Shelly, typicky kanál 0.',shelly2:'Shelly Plus / Pro / Gen3 a novšie s RPC, typicky kanál 0.',tasmota:'Zariadenie s Tasmota firmvérom, prvý kanál je 1.',tuya:'Lokálne Wi-Fi zariadenie. Potrebuješ IP, Local Key, Device ID, verziu protokolu a DPS (obvykle 1).',home_assistant:'IP:8123, dlhodobý prístupový token a entita switch.nazov.',homey:'Lokálne IP Homey Pro, ID zariadenia a API kľúč s oprávnením ovládania.',bridge:'IP:8080 druhého p5plug hubu, jeho heslo a interné ID zásuvky.',matter:'Lokálny Matter kontrolér. Zásuvku najskôr spáruj (nový kód Multi-Admin z Google Home alebo BLE).'};
+const labels={demo:'Simulation',shelly1:'Shelly Gen1',shelly2:'Shelly Gen2+',tasmota:'Tasmota',tuya:'Tuya / Smart Life',home_assistant:'Home Assistant',homey:'Homey Pro',bridge:'p5plug Hub',matter:'Matter'};
+const helps={demo:'Virtual plug for testing without hardware.',shelly1:'Older Shelly devices, usually channel 0.',shelly2:'Shelly Plus / Pro / Gen3 and later with RPC, usually channel 0.',tasmota:'For Tasmota devices, the first channel is 1.',tuya:'Local Wi-Fi device. Enter the IP, local key, device ID, protocol version and DPS (usually 1).',home_assistant:'IP:8123, long-lived access token and entity ID such as switch.name.',homey:'Local Homey Pro IP, device ID and API key with control permissions.',bridge:'IP:8080 of another p5plug hub, its password and the internal plug ID.',matter:'Pair the plug with the local Matter controller first using a Google Home Multi-Admin code or BLE.'};
 let devices=[], states=new Map(), busy=new Set(), refreshing=false, supported=[], platform='';
 async function api(path,method='GET',body){
   const init={method,headers:{'X-Panda-Request':'1'},cache:'no-store'};
   if(body!==undefined){init.headers['Content-Type']='application/json';init.body=JSON.stringify(body);}
   const response=await fetch(path,init); let v;
-  try{v=await response.json();}catch{throw new Error('Hub nevrátil platný JSON.');}
+  try{v=await response.json();}catch{throw new Error('The hub returned invalid JSON.');}
   if(response.status===401&&path!=='/api/login')showLogin();
-  if(!response.ok){const e=new Error(v.error||'Chyba hubu');e.state=v;throw e;}return v;
+  if(!response.ok){const e=new Error(v.error||'Hub error');e.state=v;throw e;}return v;
 }
 function notice(message=''){const el=$('notice');el.textContent=message;el.hidden=!message;}
 function count(){let on=0,off=0;for(const d of devices){const s=states.get(d.id);if(s?.online && s.on===true)on++;else if(s?.online && s.on===false)off++;}$('total').textContent=devices.length;$('onCount').textContent=on;$('offCount').textContent=off;$('unknownCount').textContent=devices.length-on-off;}
@@ -328,20 +328,20 @@ function render(){
     if(f!=='all'&&f!==t)continue;visible++;
     const card=$('cardTemplate').content.firstElementChild.cloneNode(true),q=x=>card.querySelector(x);
     card.classList.toggle('active',t==='on');card.classList.toggle('offline',t==='unknown');
-    q('.name').textContent=d.name;q('.name').title=d.name;q('.room').textContent=d.room||'Bez miestnosti';
-    q('.status').textContent=pending?'Čaká sa':t==='on'?'Zapnuté':t==='off'?'Vypnuté':'Neznámy stav';
+    q('.name').textContent=d.name;q('.name').title=d.name;q('.room').textContent=d.room||'No room';
+    q('.status').textContent=pending?'Pending':t==='on'?'On':t==='off'?'Off':'Unknown state';
     q('.provider').textContent=labels[d.provider]||d.provider;
     q('.power').textContent=Number.isFinite(s?.watts)?s.watts.toFixed(1)+' W':d.provider==='demo'?'TEST':'— W';
-    q('.powerText').textContent=t==='on'?'Zapnuté':t==='off'?'Vypnuté':'Neoverené';
-    const toggle=q('.toggle');toggle.setAttribute('aria-checked',String(t==='on'));toggle.setAttribute('aria-label',(t==='on'?'Vypnúť ':'Zapnúť ')+d.name);toggle.disabled=pending||t==='unknown';toggle.onclick=()=>setState(d,!s.on);
+    q('.powerText').textContent=t==='on'?'On':t==='off'?'Off':'Unconfirmed';
+    const toggle=q('.toggle');toggle.setAttribute('aria-checked',String(t==='on'));toggle.setAttribute('aria-label',(t==='on'?'Turn off ':'Turn on ')+d.name);toggle.disabled=pending||t==='unknown';toggle.onclick=()=>setState(d,!s.on);
     q('.check').disabled=pending;q('.check').onclick=()=>check(d,true);
-    q('.copy-id').onclick=()=>prompt('Interné ID zásuvky (pre API alebo bridge):',d.id);
+    q('.copy-id').onclick=()=>prompt('Internal plug ID for API or bridge:',d.id);
     q('.remove').disabled=pending;q('.remove').onclick=()=>remove(d);
     q('.device-error').textContent=s?.error||'';q('.device-error').hidden=!s?.error;
     card.id='device-'+d.id;root.appendChild(card);
   }
   $('empty').hidden=devices.length!==0;
-  if(devices.length&&!visible){const p=document.createElement('p');p.textContent='Žiadna zásuvka nezodpovedá filtru.';root.append(p);}
+  if(devices.length&&!visible){const p=document.createElement('p');p.textContent='No plugs match the filter.';root.append(p);}
 }
 async function check(d,paint=false){
   if(busy.has(d.id))return;busy.add(d.id);if(paint)render();
@@ -356,7 +356,7 @@ async function refresh(){
     // Serial requests keep MCU memory/connection usage low; bounded batches on Linux.
     const n=(platform.includes('ESP32')||platform.includes('Pico'))?1:4;
     for(let i=0;i<devices.length;i+=n){await Promise.all(devices.slice(i,i+n).map(d=>check(d)));render();}
-    $('lastUpdate').textContent='Naposledy overené '+new Date().toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    $('lastUpdate').textContent='Last checked '+new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }catch(e){notice(e.message);}
   finally{refreshing=false;$('refresh').disabled=false;}
 }
@@ -367,14 +367,14 @@ async function setState(d,on){
   finally{busy.delete(d.id);render();}
 }
 async function remove(d){
-  if(!confirm('Odstrániť '+d.name+' zo zoznamu? Stav samotnej zásuvky sa nezmení.'))return;
+  if(!confirm('Remove '+d.name+' from the list? The plug will stay in its current state.'))return;
   try{await api('/api/devices/'+d.id,'DELETE');devices=devices.filter(x=>x.id!==d.id);states.delete(d.id);render();}catch(e){notice(e.message);}
 }
 function syncFields(){
   const p=$('provider').value;$('providerHelp').textContent=helps[p]||'';
   document.querySelectorAll('.field').forEach(label=>{const show=label.dataset.for.split(' ').includes(p);label.hidden=!show;for(const input of label.querySelectorAll('input,select,button'))input.disabled=!show;});
   const ch=$('deviceForm').elements.channel;ch.value=['tasmota','tuya'].includes(p)?1:0;ch.min=ch.value;ch.max=p==='tuya'?255:31;
-  const id=$('deviceForm').elements.device_id;id.placeholder=p==='home_assistant'?'switch.zasuvka':p==='bridge'?'Interné ID z druhého hubu':'Device ID';
+  const id=$('deviceForm').elements.device_id;id.placeholder=p==='home_assistant'?'switch.zasuvka':p==='bridge'?'Internal ID from the other hub':'Device ID';
   if(p==='matter')loadMatterOutlets();
   const version=$('deviceForm').elements.version;for(const opt of version.options)opt.disabled=platform.includes('ESP32')&&p==='tuya'&&!['3.4','3.5'].includes(opt.value);if(version.selectedOptions[0]?.disabled)version.value='3.4';
 }
@@ -390,13 +390,13 @@ $('deviceForm').addEventListener('submit',async e=>{
 let pairing=false;
 async function loadMatterOutlets(){
   const select=$('matterOutlet'),status=$('matterListStatus');
-  select.replaceChildren();select.disabled=true;status.textContent='Načítavam Matter zásuvky…';
+  select.replaceChildren();select.disabled=true;status.textContent='Loading Matter plugs…';
   try{
     const result=await api('/api/matter/outlets');
     for(const device of result.outlets||[]){
       const option=document.createElement('option');option.value=device.node_id+'/'+device.endpoint_id;option.textContent=device.name+' ('+option.value+(device.available?'':', offline')+')';select.append(option);
     }
-    status.textContent=select.options.length?'':'Bez zásuviek. Použi párovanie Matter.';
+    status.textContent=select.options.length?'':'No plugs found. Pair a Matter plug first.';
   }catch(e){status.textContent=e.message;}
   finally{select.disabled=$('provider').value!=='matter';}
 }
@@ -416,8 +416,8 @@ $('matterForm').addEventListener('submit',async e=>{
   e.preventDefault();if(pairing)return;
   const data=Object.fromEntries(new FormData(e.target));data.network_only=data.network_only==='true';pairing=true;
   $('matterSubmit').disabled=$('matterCancel').disabled=$('matterClose').disabled=true;
-  $('matterPairStatus').textContent='Párujem zariadenie. Môže to trvať niekoľko minút.';
-  try{const result=await api('/api/matter/commission','POST',data);$('matterPairStatus').textContent='Spárované zariadenie '+result.node_id+'. Zavri okno a vyber zásuvku.';$('matterForm').reset();$('matterMode').onchange();}
+  $('matterPairStatus').textContent='Pairing device. This may take a few minutes.';
+  try{const result=await api('/api/matter/commission','POST',data);$('matterPairStatus').textContent='Paired device '+result.node_id+'. Close this window and select the plug.';$('matterForm').reset();$('matterMode').onchange();}
   catch(err){$('matterPairStatus').textContent=err.message;}
   finally{pairing=false;$('matterSubmit').disabled=$('matterCancel').disabled=$('matterClose').disabled=false;}
 });
@@ -435,32 +435,32 @@ function renderConsole(){
   const s=consoleStatus||{};
   $('consoleTitle').textContent=s.console_kind||'PlayStation';
   $('overviewTitle').textContent=$('consoleTitle').textContent;
-  $('consoleState').textContent=s.available?'PS Reactor pripojený · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor nedostupný'):'PS Reactor nie je nastavený.';
+  $('consoleState').textContent=s.available?'PS Reactor connected · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor unavailable'):'PS Reactor is not configured.';
   const hid=s.hid||{};
   $('hidControls').hidden=!hid.enabled;
-  if(!s.available&&hid.enabled)$('consoleState').textContent=hid.available?'USB klávesnica pripravená':'USB klávesnica nedostupná';
+  if(!s.available&&hid.enabled)$('consoleState').textContent=hid.available?'USB keyboard ready':'USB keyboard unavailable';
   if(s.bt_status&&s.bt_status!=='ready'){
-    const labels={working:'Bluetooth: prebieha',page_sent:'Bluetooth: požiadavka odoslaná',error:'Bluetooth: chyba',restore_failed:'Bluetooth: skontrolovať adaptér',unavailable:'Bluetooth: nedostupný'};
+    const labels={working:'Bluetooth: working',page_sent:'Bluetooth: request sent',error:'Bluetooth: error',restore_failed:'Bluetooth: check adapter',unavailable:'Bluetooth: unavailable'};
     $('consoleState').textContent+=' · '+(labels[s.bt_status]||'Bluetooth');
   }
   if(!ps5Status)$('overviewState').textContent=$('consoleState').textContent;
   $('consoleInfo').hidden=!s.available;
   $('reactorVersion').textContent=displayValue(s.version);
-  $('autoPass').textContent=s.auto_pass===true?'Zapnutý':s.auto_pass===false?'Pozastavený':'—';
+  $('autoPass').textContent=s.auto_pass===true?'On':s.auto_pass===false?'Paused':'—';
   $('reactorHolder').textContent=displayValue(s.holder||s.running);
   $('reactorResult').textContent=displayValue(s.last_result||s.last_power);
   const a=$('reactorLink');a.hidden=true;
   try{const u=new URL(s.web_url);if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password){a.href=u.href;a.hidden=false;}}catch{}
   const list=$('pluginList');list.replaceChildren();
   for(const p of s.plugins||[]){
-    const item=document.createElement('span');item.className='plugin-chip';item.textContent=[p.name,p.version,p.state|| (p.running?'Beží':'')].filter(Boolean).join(' · ')||'Plugin';list.append(item);
+    const item=document.createElement('span');item.className='plugin-chip';item.textContent=[p.name,p.version,p.state|| (p.running?'Running':'')].filter(Boolean).join(' · ')||'Plugin';list.append(item);
   }
   $('consolePlugins').hidden=!s.available||!list.childElementCount;
   for(const b of consoleButtons){
     const action=b.dataset.action, bt=action==='bt_wake';
     const key=action==='recovery_key'||action==='hid_macro';
     b.hidden=(bt&&!s.bt_waker)||(action==='recovery_key'&&!hid.recovery_key)||(!bt&&!key&&!s.enabled);
-    if(action==='recovery_key'&&hid.recovery_key)b.textContent='Odoslať kláves obnovy ('+hid.recovery_key.toUpperCase()+')';
+    if(action==='recovery_key'&&hid.recovery_key)b.textContent='Send recovery key ('+hid.recovery_key.toUpperCase()+')';
     b.disabled=consoleBusy||consoleLoading||(bt?!s.bt_waker||['working','unavailable','restore_failed'].includes(s.bt_status):key?!hid.available||hid.busy:!s.available)||(action==='auto_on'&&s.auto_pass===true)||(action==='auto_off'&&s.auto_pass===false);
   }
 }
@@ -476,13 +476,13 @@ async function refreshConsole(){
 }
 async function consoleAction(action){
   if(consoleBusy||consoleLoading)return;
-  const prompts={recovery_key:'Odoslať nastavený kláves obnovy? Over, že konzola zobrazuje správnu obrazovku.',hid_macro:'Odoslať vybraný kláves do konzoly?',rest:'Prepnúť konzolu do režimu odpočinku?',restart:'Reštartovať konzolu?',auto_on:'Povoliť automatické spúšťanie nakonfigurovaných pluginov Reactor?',stop_pass:'Zastaviť prebiehajúci pass?'};
+  const prompts={recovery_key:'Send the configured recovery key? Check the console screen first.',hid_macro:'Send the selected key to the console?',rest:'Put the console in rest mode?',restart:'Restart the console?',auto_on:'Allow Reactor to run configured plugins automatically?',stop_pass:'Stop the current pass?'};
   if(prompts[action]&&!confirm(prompts[action]))return;
-  consoleBusy=true;renderConsole();consoleNotice('Odosielam požiadavku…');
+  consoleBusy=true;renderConsole();consoleNotice('Sending request…');
   try{
     const body=action==='hid_macro'?{action,steps:[{key:$('hidKey').value}]}:{action};
     await api('/api/console/action','POST',body);
-    consoleNotice(action==='recovery_key'||action==='hid_macro'?'Požiadavka na kláves odoslaná. Výsledok over na konzole.':'Požiadavka prijatá. Skutočný výsledok over v stave Reactor.');
+    consoleNotice(action==='recovery_key'||action==='hid_macro'?'Key request sent. Check the console for the result.':'Request accepted. Check Reactor status for the result.');
   }
   catch(e){consoleNotice(e.message);}
   finally{consoleBusy=false;renderConsole();await refreshConsole();}
@@ -491,8 +491,8 @@ for(const b of consoleButtons)b.onclick=()=>consoleAction(b.dataset.action);
 let ps5Status;
 function showPS5(status){
   ps5Status=status;
-  $('ps5State').textContent=[status.ip||'Zadaj adresu PS5',status.paired?'Spárovaná':'Čaká na párovanie',
-    status.connected?'Ovládač pripojený':status.ready?'Ovládač odpojený':'Klient Chiaki sa pripravuje'].join(' · ');
+  $('ps5State').textContent=[status.ip||'Enter PS5 address',status.paired?'Paired':'Awaiting pairing',
+    status.connected?'Controller connected':status.ready?'Controller disconnected':'Preparing Chiaki client'].join(' · ');
   $('overviewState').textContent=$('ps5State').textContent;
   renderPairing();
   $('ps5Payload').querySelector('button').disabled=!status.ip;
@@ -505,18 +505,18 @@ async function ps5Action(body,file){
   const controls=$('ps5Controls'),notice=$('ps5Notice');
   if(controls.disabled)return false;
   controls.disabled=true;
-  notice.textContent=({auto_pair:'Získavam PIN a párujem PS5…',activate_pair:'Aktivujem účet a párujem PS5…',get_pin:'Čítam PIN z PS5…',activate:'Kontrolujem účet na PS5…'})[body?.action]||'Čakám na odpoveď…';
+  notice.textContent=({auto_pair:'Getting PIN and pairing PS5…',activate_pair:'Activating account and pairing PS5…',get_pin:'Reading PIN from PS5…',activate:'Checking the PS5 account…'})[body?.action]||'Waiting for a response…';
   try{
     if(file){
       const response=await fetch('/api/ps5/payload',{method:'POST',headers:{'X-Panda-Request':'1','Content-Type':'application/octet-stream'},body:file});
       if(response.status===401)showLogin();
       const result=await response.json();
       if(!response.ok)throw new Error(result.error);
-      notice.textContent='Odoslané: '+result.bytes_sent+' B. Spustenie over na PS5.';
+      notice.textContent='Sent: '+result.bytes_sent+' B. Check the PS5 to confirm execution.';
       $('ps5File').value='';
     }else{
       showPS5(await api('/api/ps5','POST',body));
-      notice.textContent=({save:'Adresa uložená.',pair:'PS5 spárovaná.',auto_pair:'PS5 spárovaná.',activate_pair:'Účet aktivovaný a PS5 spárovaná.',activate:'Účet na PS5 je aktivovaný.',get_pin:'PIN načítaný. Do 110 sekúnd vyber Spárovať získaným PIN-om.',pair_pin:'PS5 spárovaná.',forget:'Párovanie odstránené z hubu.',sony_link:'Účet Sony je prepojený.',sony_unlink:'Účet Sony bol odpojený.',manual_link:'PSN ID je uložené.',manual_unlink:'Ručne zadané ID bolo odpojené.',wake:'Požiadavka na prebudenie odoslaná.',connect:'Ovládač pripojený.',stop:'Ovládač odpojený.',tap:'Tlačidlo odoslané.'})[body.action];
+      notice.textContent=({save:'Address saved.',pair:'PS5 paired.',auto_pair:'PS5 paired.',activate_pair:'Account activated and PS5 paired.',activate:'The PS5 account is activated.',get_pin:'PIN received. Select Pair with retrieved PIN within 110 seconds.',pair_pin:'PS5 paired.',forget:'Pairing removed from the hub.',sony_link:'Sony account linked.',sony_unlink:'Sony account unlinked.',manual_link:'PSN ID saved.',manual_unlink:'Manual PSN ID unlinked.',wake:'Wake request sent.',connect:'Controller connected.',stop:'Controller disconnected.',tap:'Button sent.'})[body.action];
     }
     return true;
   }catch(e){
@@ -527,7 +527,7 @@ async function ps5Action(body,file){
 }
 $('ps5Settings').onsubmit=e=>{
   e.preventDefault();
-  if((ps5Status.paired||ps5Status.sony_linked||ps5Status.manual_linked)&&ps5Status.ip!==$('ps5Ip').value&&!confirm('Zmena IP odstráni uložené párovanie a prepojenie účtu. Pokračovať?'))return;
+  if((ps5Status.paired||ps5Status.sony_linked||ps5Status.manual_linked)&&ps5Status.ip!==$('ps5Ip').value&&!confirm('Changing the IP will remove the saved pairing and linked account. Continue?'))return;
   ps5Action({action:'save',ip:$('ps5Ip').value});
 };
 let offlineAccount=false,automaticPair=true;
@@ -544,10 +544,10 @@ function renderPairing(){
   $('ps5Pair').hidden=automatic||offlineAccount;
   $('sonyForget').hidden=!status.sony_linked&&!status.manual_linked;
   if($('sonyForm').hidden&&$('manualAccountForm').hidden){
-    $('sonyStatus').textContent=status.sony_linked?'Účet prepojený cez Sony.':
-      status.manual_linked?'Účet prepojený ručne cez PSN ID.':'Prihlás sa cez Sony alebo zadaj ID účtu ručne.';
+    $('sonyStatus').textContent=status.sony_linked?'Account linked through Sony.':
+      status.manual_linked?'Account linked manually using PSN ID.':'Sign in with Sony or enter your account ID manually.';
   }
-  $('pairNow').textContent=offlineAccount?'Aktivovať a spárovať jedným kliknutím':status.paired?'Znova spárovať jedným kliknutím':'Spárovať jedným kliknutím';
+  $('pairNow').textContent=offlineAccount?'Activate and pair in one click':status.paired?'Pair again in one click':'Pair in one click';
   $('pairNow').disabled=!allowed||!status.pin_elf||(offlineAccount&&!status.activate_elf);
   $('activateAccount').disabled=!allowed||!status.activate_elf;
   $('getPin').disabled=!allowed||!status.pin_elf;
@@ -555,18 +555,18 @@ function renderPairing(){
   $('ps5Pair').querySelector('button').disabled=!allowed||!(status.manual_linked||status.sony_linked);
   $('forgetPair').hidden=!status.paired;
   $('forgetPair').disabled=status.connected;
-  $('pairInfo').textContent=status.connected?'Pred párovaním odpoj ovládač.':
-    !automatic&&offlineAccount?'Pre offline aktiváciu vyber automatické párovanie.':
-    !automatic?'Na PS5 otvor Nastavenia → Systém → Remote Play → Spárovať zariadenie. Prepoj účet PSN a zadaj kód z obrazovky.':
-    !status.pin_elf?'Na hube chýba rp-get-pin.elf. Použi ručné párovanie.':
-    offlineAccount?'Zapni ELF loader a FTP. Existujúci účet zostane zachovaný. Ak účet nemá ID, prepoj ho nižšie.':
-    'Zapni PS5 a ELF loader na porte 9021. p5plug načíta účet a PIN z konzoly.';
+  $('pairInfo').textContent=status.connected?'Disconnect the controller before pairing.':
+    !automatic&&offlineAccount?'Choose automatic pairing for offline activation.':
+    !automatic?'On PS5, open Settings → System → Remote Play → Link Device. Link your PSN account and enter the code on screen.':
+    !status.pin_elf?'The hub is missing rp-get-pin.elf. Use manual pairing.':
+    offlineAccount?'Start the ELF loader and FTP. The existing account will be kept. If it has no ID, link one below.':
+    'Turn on the PS5 and start the ELF loader on port 9021. p5plug will read the account and PIN from the console.';
 }
 async function prepareSonyLogin(){
   try{
     const result=await api('/api/ps5/sony/login-url');
     const url=new URL(result.url);
-    if(url.origin!=='https://auth.api.sonyentertainmentnetwork.com')throw new Error('Neplatná adresa Sony.');
+    if(url.origin!=='https://auth.api.sonyentertainmentnetwork.com')throw new Error('Invalid Sony URL.');
     $('sonyLogin').href=url.href;
   }catch(e){
     $('sonyLogin').title=e.message;
@@ -582,7 +582,7 @@ $('sonyLogin').onclick=event=>{
   $('manualAccountForm').hidden=true;
   $('manualAccount').setAttribute('aria-expanded','false');
   $('sonyForm').hidden=false;
-  $('sonyStatus').textContent='Po prihlásení skopíruj celú adresu stránky redirect z prehliadača a vlož ju sem.';
+  $('sonyStatus').textContent='After signing in, copy the full redirect URL from your browser and paste it here.';
 };
 $('sonyForm').onsubmit=async event=>{
   event.preventDefault();
@@ -601,7 +601,7 @@ $('manualAccount').onclick=()=>{
   $('sonyUrl').value='';
   $('manualAccountForm').hidden=false;
   $('manualAccount').setAttribute('aria-expanded','true');
-  $('sonyStatus').textContent='Zadaj číselné ID účtu PSN alebo jeho 8-bajtový formát Base64.';
+  $('sonyStatus').textContent='Enter the decimal PSN account ID or its 8-byte Base64 value.';
   $('ps5Account').focus();
 };
 $('manualAccountForm').onsubmit=async event=>{
@@ -621,13 +621,13 @@ $('offline').onclick=()=>{offlineAccount=true;renderPairing();};
 $('automatic').onclick=()=>{automaticPair=true;renderPairing();};
 $('manual').onclick=()=>{automaticPair=false;renderPairing();};
 function activatePair(action){
-  if(confirm('Aktivovať účet aktuálneho používateľa na PS5?'))ps5Action({action});
+  if(confirm('Activate the current PS5 user account?'))ps5Action({action});
 }
 $('pairNow').onclick=()=>offlineAccount?activatePair('activate_pair'):ps5Action({action:'auto_pair'});
 $('activateAccount').onclick=()=>activatePair('activate');
 $('getPin').onclick=()=>ps5Action({action:'get_pin'});
 $('pairPin').onclick=()=>ps5Action({action:'pair_pin'});
-$('forgetPair').onclick=()=>{if(confirm('Odstrániť párovanie z p5plug?'))ps5Action({action:'forget'});};
+$('forgetPair').onclick=()=>{if(confirm('Remove pairing from p5plug?'))ps5Action({action:'forget'});};
 $('ps5Pair').onsubmit=e=>{
   e.preventDefault();
   ps5Action({action:'pair',pin:$('ps5Pin').value.replace(/\s/g,'')});
@@ -637,10 +637,10 @@ $('ps5Payload').onsubmit=e=>{
   e.preventDefault();
   const file=$('ps5File').files[0];
   if(!/\.(elf|bin)$/i.test(file.name)||file.size>16777216||!file.size){
-    $('ps5Notice').textContent='Vyber súbor .elf alebo .bin do 16 MiB.';
+    $('ps5Notice').textContent='Select an .elf or .bin file up to 16 MiB.';
     return;
   }
-  if(confirm('Odoslať '+file.name+' na '+ps5Status.ip+'?'))ps5Action(null,file);
+  if(confirm('Send '+file.name+' to '+ps5Status.ip+'?'))ps5Action(null,file);
 };
 for(const b of document.querySelectorAll('[data-ps5]'))b.onclick=()=>ps5Action({action:b.dataset.ps5});
 for(const [button,label] of Object.entries({ps:'PS',up:'↑',down:'↓',left:'←',right:'→',cross:'✕',circle:'○',triangle:'△',square:'□',options:'Options',share:'Create',l1:'L1',r1:'R1'})){
@@ -661,7 +661,7 @@ async function start(){
     $('overviewRemote').hidden=$('overviewPayload').hidden=!info.ps5;
     selectPage();
     $('hubName').textContent='Hub online';$('hubPlatform').textContent=platform;document.querySelector('.led').classList.add('online');for(const p of supported){const o=document.createElement('option');o.value=p;o.textContent=labels[p]||p;$('provider').append(o);}$('provider').value=supported.includes('tuya')?'tuya':supported[0];$('add').disabled=$('emptyAdd').disabled=false;await refreshConsole();await refresh();}
-  catch(e){if($('loginPage').hidden){document.querySelector('.shell').hidden=false;$('hubName').textContent='Hub nedostupný';notice(e.message);}}
+  catch(e){if($('loginPage').hidden){document.querySelector('.shell').hidden=false;$('hubName').textContent='Hub unavailable';notice(e.message);}}
 }
 const tabs=[...document.querySelectorAll('[data-tab]')];
 function selectPage(){

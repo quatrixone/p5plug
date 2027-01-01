@@ -45,7 +45,7 @@ Plugs also work without Reactor. The native Matter integration uses a standalone
 - **Docker:** The same Linux application and REST API. Use a 64-bit Raspberry Pi OS Lite or DietPi installation with ARM64 Docker on Raspberry Pi, or AMD64 on a PC.
 - **Bridge:** Either an MCU or Linux can control an individual plug already configured in another p5plug hub. Automatic import is not implemented.
 
-This is not a native Android or iOS application. Its responsive shared web frontend works on phones, tablets and PCs. The existing user interface is localized in Slovak; project documentation and source comments are in English.
+This is not a native Android or iOS application. Its responsive shared web frontend works on phones, tablets and PCs. The interface, documentation and source comments are in English.
 
 ## Compatibility
 

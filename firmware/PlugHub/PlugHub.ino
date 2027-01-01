@@ -47,13 +47,13 @@ bool auth() {
   server.requestAuthentication(BASIC_AUTH,"p5plug");return false;
 }
 bool writeAuth() {
-  if(server.header("X-Panda-Request")!="1"){replyError(403,"Chýba X-Panda-Request.");return false;}
+  if(server.header("X-Panda-Request")!="1"){replyError(403,"Missing X-Panda-Request.");return false;}
   return true;
 }
 bool readBody(JsonDocument& doc) {
-  if(server.header("Content-Type").indexOf("application/json")!=0){replyError(400,"Očakávam application/json.");return false;}
+  if(server.header("Content-Type").indexOf("application/json")!=0){replyError(400,"Expected application/json.");return false;}
   String raw=server.arg("plain");
-  if(raw.length()==0||raw.length()>8192||deserializeJson(doc,raw)||!doc.is<JsonObject>()){replyError(400,"Neplatný JSON.");return false;}
+  if(raw.length()==0||raw.length()>8192||deserializeJson(doc,raw)||!doc.is<JsonObject>()){replyError(400,"Invalid JSON.");return false;}
   return true;
 }
 bool supported(String p) {
@@ -97,31 +97,31 @@ bool copyString(JsonObjectConst src,JsonObject out,const char* key,size_t maxLen
 }
 bool normalize(JsonObjectConst src,JsonObject out) {
   String p=src["provider"]|"";
-  if(!supported(p)){errorText="Nepodporovaný konektor.";return false;}
-  if(!copyString(src,out,"name",64,true)||!copyString(src,out,"room",64)){errorText="Neplatný názov alebo miestnosť.";return false;}
+  if(!supported(p)){errorText="Unsupported connector.";return false;}
+  if(!copyString(src,out,"name",64,true)||!copyString(src,out,"room",64)){errorText="Invalid name or room.";return false;}
   out["provider"]=p;out["id"]=randomId();
   if(p=="demo"){out["demo_on"]=false;return true;}
   if(!copyString(src,out,"host",64,true)||!validHost(out["host"].as<String>(),p=="tuya")){
-    errorText="Zadaj lokálnu IPv4 adresu (prípadne :port, Tuya bez portu).";return false;
+    errorText="Enter a local IPv4 address with an optional port. Tuya requires the address alone.";return false;
   }
   if(p=="shelly1"||p=="shelly2"||p=="tasmota"||p=="tuya"){
     int min=(p=="tasmota"||p=="tuya")?1:0,max=p=="tuya"?255:31;
-    if(!src["channel"].is<int>()||src["channel"].is<bool>()||src["channel"].as<int>()<min||src["channel"].as<int>()>max){errorText="Neplatný kanál.";return false;}
+    if(!src["channel"].is<int>()||src["channel"].is<bool>()||src["channel"].as<int>()<min||src["channel"].as<int>()>max){errorText="Invalid channel.";return false;}
     out["channel"]=src["channel"];
   }
   if(p=="shelly1"||p=="shelly2"||p=="tasmota"){
-    if(!copyString(src,out,"username",64)||!copyString(src,out,"password",128)){errorText="Neplatné prihlasovacie údaje.";return false;}
+    if(!copyString(src,out,"username",64)||!copyString(src,out,"password",128)){errorText="Invalid credentials.";return false;}
   }
   if(p=="tuya"||p=="home_assistant"||p=="homey"||p=="bridge"){
-    if(!copyString(src,out,"device_id",128,true)||!safeId(out["device_id"].as<String>())){errorText="Neplatné ID zariadenia.";return false;}
+    if(!copyString(src,out,"device_id",128,true)||!safeId(out["device_id"].as<String>())){errorText="Invalid device ID.";return false;}
   }
-  if(p=="home_assistant"&&!out["device_id"].as<String>().startsWith("switch.")){errorText="Použi entitu switch.nazov.";return false;}
+  if(p=="home_assistant"&&!out["device_id"].as<String>().startsWith("switch.")){errorText="Use an entity such as switch.name.";return false;}
   if(p=="tuya"){
-    if(!copyString(src,out,"local_key",16,true)||out["local_key"].as<String>().length()!=16||!copyString(src,out,"version",3,true)){errorText="Neplatný Local Key alebo verzia.";return false;}
-    String v=out["version"].as<String>();if(v!="3.4"&&v!="3.5"){errorText="ESP32 priamo podporuje iba experimentálne Tuya 3.4/3.5.";return false;}
+    if(!copyString(src,out,"local_key",16,true)||out["local_key"].as<String>().length()!=16||!copyString(src,out,"version",3,true)){errorText="Invalid local key or version.";return false;}
+    String v=out["version"].as<String>();if(v!="3.4"&&v!="3.5"){errorText="ESP32 supports only experimental Tuya 3.4/3.5 directly.";return false;}
   }
   if(p=="home_assistant"||p=="homey"||p=="bridge"){
-    if(!copyString(src,out,"token",512,true)){errorText="Chýba API token.";return false;}
+    if(!copyString(src,out,"token",512,true)){errorText="Missing API token.";return false;}
   }
   return true;
 }
@@ -134,7 +134,7 @@ String encode(String s) {
 bool httpJson(JsonObjectConst d,const String& path,JsonDocument& result,const char* method="GET",const String& payload="",const String& authType="") {
   WiFiClient client;HTTPClient http;
   String url="http://"+d["host"].as<String>()+path;
-  if(!platformHttpBegin(http,client,url)){errorText="Nedostupná adresa.";return false;}
+  if(!platformHttpBegin(http,client,url)){errorText="Address unavailable.";return false;}
   http.setTimeout(authType=="bridge"?12000:4000);http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   if(authType=="basic" && d["username"].as<String>().length() && d["password"].as<String>().length())
     http.setAuthorization(d["username"].as<const char*>(),d["password"].as<const char*>());
@@ -142,23 +142,23 @@ bool httpJson(JsonObjectConst d,const String& path,JsonDocument& result,const ch
   if(authType=="bridge")http.addHeader("X-Panda-Request","1");
   if(String(method)!="GET")http.addHeader("Content-Type","application/json");
   int status=String(method)=="GET"?http.GET():http.sendRequest(method,payload);
-  if(status<200||status>=300){errorText=status>0?"Zariadenie vrátilo HTTP "+String(status):"Zariadenie je nedostupné.";http.end();return false;}
+  if(status<200||status>=300){errorText=status>0?"Device returned HTTP "+String(status):"Device unavailable.";http.end();return false;}
   int length=http.getSize();
-  if(length>24576){http.end();errorText="Príliš veľká odpoveď.";return false;}
+  if(length>24576){http.end();errorText="Response too large.";return false;}
   String raw=http.getString();http.end();
-  if(raw.length()>24576){errorText="Príliš veľká odpoveď.";return false;}
+  if(raw.length()>24576){errorText="Response too large.";return false;}
   result.clear();
-  if(raw.length()&&deserializeJson(result,raw)){errorText="Neplatná JSON odpoveď.";return false;}
+  if(raw.length()&&deserializeJson(result,raw)){errorText="Invalid JSON response.";return false;}
   return true;
 }
 bool boolState(JsonVariantConst v,JsonDocument& result,JsonVariantConst watts=JsonVariantConst()) {
-  if(!v.is<bool>()){errorText="Zariadenie nevrátilo potvrdený ON/OFF stav.";return false;}
+  if(!v.is<bool>()){errorText="The device did not confirm its ON/OFF state.";return false;}
   result.clear();result["online"]=true;result["on"]=v.as<bool>();
   if(watts.is<float>()||watts.is<long>())result["watts"]=watts.as<float>();
   return true;
 }
 bool stringState(String s,JsonDocument& result) {
-  s.toLowerCase();if(s!="on"&&s!="off"){errorText="Neznámy stav ON/OFF.";return false;}
+  s.toLowerCase();if(s!="on"&&s!="off"){errorText="Unknown ON/OFF state.";return false;}
   result.clear();result["online"]=true;result["on"]=(s=="on");return true;
 }
 #if PANDA_ENABLE_TUYA
@@ -168,10 +168,10 @@ template<TuyaProtocolVersion V> bool localTuya(JsonObjectConst d,int desired,Jso
   LynkTuyaDevice<V> plug(ip,key.c_str());plug.setTimeout(3000);
   if(desired>=0){
     time_t now=time(nullptr);
-    if(now<1700000000){errorText="Tuya potrebuje synchronizovaný čas (NTP).";return false;}
-    if(!plug.turn((uint32_t)now,desired==1,true,dp.c_str())){errorText="Tuya odmietla príkaz.";return false;}
+    if(now<1700000000){errorText="Tuya requires a synchronized clock (NTP).";return false;}
+    if(!plug.turn((uint32_t)now,desired==1,true,dp.c_str())){errorText="Tuya rejected the command.";return false;}
   }
-  bool on=false;if(!plug.getRelayState(on,dp.c_str(),true)){errorText="Tuya nevrátila stav.";return false;}
+  bool on=false;if(!plug.getRelayState(on,dp.c_str(),true)){errorText="Tuya returned no state.";return false;}
   result["online"]=true;result["on"]=on;return true;
 }
 #endif
@@ -180,7 +180,7 @@ bool control(JsonObject d,int desired,JsonDocument& result){
   int ch=d["channel"]|0; JsonDocument response;
   if(p=="demo"){
     bool old=d["demo_on"]|false;
-    if(desired>=0){d["demo_on"]=(desired==1);if(!saveDb()){d["demo_on"]=old;errorText="Nedá sa uložiť stav.";return false;}}
+    if(desired>=0){d["demo_on"]=(desired==1);if(!saveDb()){d["demo_on"]=old;errorText="Could not save state.";return false;}}
     result["online"]=true;result["on"]=d["demo_on"].as<bool>();return true;
   }
   if(p=="shelly1"){
@@ -220,13 +220,13 @@ bool control(JsonObject d,int desired,JsonDocument& result){
   if(p=="bridge"){
     String base="/api/devices/"+id+"/state";
     if(!httpJson(d,base,response,desired<0?"GET":"POST",desired==1?"{\"on\":true}":"{\"on\":false}","bridge"))return false;
-    if(!(response["online"]|false)){errorText="Vzdialená zásuvka je nedostupná.";return false;}
+    if(!(response["online"]|false)){errorText="Remote plug unavailable.";return false;}
     return boolState(response["on"],result,response["watts"]);
   }
 #if PANDA_ENABLE_TUYA
   if(p=="tuya")return d["version"]=="3.4"?localTuya<TUYA_V34>(d,desired,result):localTuya<TUYA_V35>(d,desired,result);
 #endif
-  errorText="Nepodporovaný konektor.";return false;
+  errorText="Unsupported connector.";return false;
 }
 void serveAsset(const char* mime,const char* data) {
   if(!auth())return;
@@ -273,39 +273,39 @@ void localHidAction(const String& action, JsonVariantConst steps){
     steps=recovery.as<JsonVariantConst>();
   }
   JsonArrayConst array=steps.as<JsonArrayConst>();
-  if(array.isNull()||array.size()<1||array.size()>16){replyError(400,"Očakávam 1–16 krokov makra.");return;}
+  if(array.isNull()||array.size()<1||array.size()>16){replyError(400,"Expected 1–16 macro steps.");return;}
   struct Step{uint8_t key;uint16_t ms;};
   Step plan[16];size_t index=0;uint32_t total=0;bool hasKey=false;
   for(JsonVariantConst v:array){
     JsonObjectConst step=v.as<JsonObjectConst>();
-    if(step.isNull()){replyError(400,"Neplatný krok makra.");return;}
+    if(step.isNull()){replyError(400,"Invalid macro step.");return;}
     if(step.size()==1&&step["wait_ms"].is<int>()){
       int ms=step["wait_ms"].as<int>();
-      if(ms<1||ms>2000){replyError(400,"Neplatná dĺžka čakania.");return;}
+      if(ms<1||ms>2000){replyError(400,"Invalid wait duration.");return;}
       plan[index++]={0,(uint16_t)ms};total+=ms;
     }else if(step["key"].is<const char*>()&&(step.size()==1||(step.size()==2&&step["hold_ms"].is<int>()))){
       uint8_t key=keyUsage(step["key"].as<String>());
       int ms=step["hold_ms"]|100;
-      if(!key||ms<50||ms>500){replyError(400,"Neplatný kláves alebo dĺžka stlačenia.");return;}
+      if(!key||ms<50||ms>500){replyError(400,"Invalid key or hold duration.");return;}
       plan[index++]={key,(uint16_t)ms};total+=ms;hasKey=true;
-    }else{replyError(400,"Neplatný krok makra.");return;}
+    }else{replyError(400,"Invalid macro step.");return;}
   }
-  if(!hasKey||total>5000){replyError(400,"Makro musí obsahovať kláves a trvať najviac 5 sekúnd.");return;}
-  if(!hidMounted()){replyError(503,"USB klávesnica nie je pripojená k hostiteľovi.");return;}
-  if(!hidReport(0)){hidLast="error";replyError(502,"USB klávesnica nedostupná.");return;}
+  if(!hasKey||total>5000){replyError(400,"The macro must include a key and last at most 5 seconds.");return;}
+  if(!hidMounted()){replyError(503,"The USB keyboard is not connected to the host.");return;}
+  if(!hidReport(0)){hidLast="error";replyError(502,"USB keyboard unavailable.");return;}
   for(size_t i=0;i<index;i++){
-    if(!hidMounted()){hidReport(0);hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+    if(!hidMounted()){hidReport(0);hidLast="error";replyError(502,"USB keyboard disconnected.");return;}
     if(plan[i].key&&!hidReport(plan[i].key)){
-      hidReport(0);hidLast="error";replyError(502,"HID kláves nebolo možné odoslať.");return;
+      hidReport(0);hidLast="error";replyError(502,"Could not send the HID key.");return;
     }
     uint32_t start=millis();
     while(uint32_t(millis()-start)<plan[i].ms){
-      if(!hidMounted()){hidReport(0);hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+      if(!hidMounted()){hidReport(0);hidLast="error";replyError(502,"USB keyboard disconnected.");return;}
       delay(1);
     }
-    if(plan[i].key&&!hidReport(0)){hidLast="error";replyError(502,"Nepodarilo sa odoslať uvoľnenie klávesu.");return;}
+    if(plan[i].key&&!hidReport(0)){hidLast="error";replyError(502,"Could not release the key.");return;}
   }
-  if(!hidMounted()){hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+  if(!hidMounted()){hidLast="error";replyError(502,"USB keyboard disconnected.");return;}
   // A local report attempt does not prove that the PS5 accepted the key.
   hidLast="reports_attempted";
   JsonDocument out;out["requested"]=action;out["accepted"]=true;out["reports_attempted"]=true;out["console_confirmed"]=false;
@@ -318,7 +318,7 @@ void consoleStatus(){
   if(!consoleGateway(config)){
     out["enabled"]=false;out["available"]=false;out["bt_waker"]=false;
   }else if(!httpJson(config.as<JsonObjectConst>(),"/api/console",out,"GET","","bridge")){
-    out.clear();out["enabled"]=true;out["available"]=false;out["error"]="p5plug Reactor gateway nedostupný.";
+    out.clear();out["enabled"]=true;out["available"]=false;out["error"]="p5plug Reactor gateway unavailable.";
   }
 #if PANDA_ENABLE_USB_HID
   hidStatus(out);
@@ -331,12 +331,12 @@ void consoleAction(){
   if(!readBody(body))return;
   String action=body["action"]|"";
   if(action!="wake"&&action!="rest"&&action!="restart"&&action!="auto_on"&&action!="auto_off"&&action!="stop_pass"&&action!="bt_wake"&&action!="recovery_key"&&action!="hid_macro"){
-    replyError(400,"Nepodporovaná konzolová akcia.");return;
+    replyError(400,"Unsupported console action.");return;
   }
 #if PANDA_ENABLE_USB_HID
   if(action=="recovery_key"||action=="hid_macro"){localHidAction(action,body["steps"]);return;}
 #endif
-  if(!consoleGateway(config)){replyError(503,"Nastav PANDA_CONSOLE_GATEWAY a PANDA_CONSOLE_TOKEN.");return;}
+  if(!consoleGateway(config)){replyError(503,"Set PANDA_CONSOLE_GATEWAY and PANDA_CONSOLE_TOKEN.");return;}
   JsonDocument request;request["action"]=action;
   if(action=="hid_macro")request["steps"].set(body["steps"]);
   String payload;serializeJson(request,payload);
@@ -350,50 +350,50 @@ void listDevices(){
 }
 void addDevice(){
   if(!auth()||!writeAuth())return;
-  if(db.size()>=MAX_DEVICES){replyError(400,"Dosiahnutý limit 12 zariadení.");return;}
+  if(db.size()>=MAX_DEVICES){replyError(400,"Limit of 12 devices reached.");return;}
   JsonDocument data,checked;
   if(!readBody(data))return;
   if(!normalize(data.as<JsonObjectConst>(),checked.to<JsonObject>())){replyError(400,errorText);return;}
   JsonArray a=db.as<JsonArray>();a.add(checked.as<JsonObjectConst>());
-  if(!saveDb()){a.remove(a.size()-1);replyError(500,"Nedá sa uložiť konfigurácia.");return;}
+  if(!saveDb()){a.remove(a.size()-1);replyError(500,"Could not save configuration.");return;}
   JsonDocument out;publicDevice(checked.as<JsonObjectConst>(),out.to<JsonObject>());jsonReply(201,out.as<JsonVariantConst>());
 }
 void other(){
   if(!auth())return;
   String uri=server.uri(),base="/api/devices/";
-  if(!uri.startsWith(base)){replyError(404,"Neznáme API.");return;}
+  if(!uri.startsWith(base)){replyError(404,"Unknown API route.");return;}
   bool isState=uri.endsWith("/state");
-  String id=uri.substring(base.length(),isState?uri.length()-6:uri.length());if(id.length()!=32){replyError(404,"Neplatné ID.");return;}
+  String id=uri.substring(base.length(),isState?uri.length()-6:uri.length());if(id.length()!=32){replyError(404,"Invalid ID.");return;}
   JsonArray a=db.as<JsonArray>();size_t i=0;for(;i<a.size();i++)if(a[i]["id"].as<String>()==id)break;
-  if(i==a.size()){replyError(404,"Zariadenie neexistuje.");return;}
+  if(i==a.size()){replyError(404,"Device not found.");return;}
   if(!isState&&server.method()==HTTP_DELETE){
     if(!writeAuth())return;
     JsonDocument backup;backup.set(db);a.remove(i);
-    if(!saveDb()){db.set(backup);replyError(500,"Nedá sa uložiť konfigurácia.");return;}
+    if(!saveDb()){db.set(backup);replyError(500,"Could not save configuration.");return;}
     JsonDocument ok;ok["ok"]=true;jsonReply(200,ok.as<JsonVariantConst>());return;
   }
   if(isState&&(server.method()==HTTP_GET||server.method()==HTTP_POST)){
     int desired=-1;
     if(server.method()==HTTP_POST){
       JsonDocument body;if(!writeAuth()||!readBody(body))return;
-      if(!body["on"].is<bool>()){replyError(400,"Pole on musí byť boolean.");return;}
+      if(!body["on"].is<bool>()){replyError(400,"The on field must be a boolean.");return;}
       desired=body["on"].as<bool>()?1:0;
     }
-    JsonDocument out;errorText="Chyba komunikácie.";
+    JsonDocument out;errorText="Communication error.";
     if(!control(a[i].as<JsonObject>(),desired,out)){replyError(502,errorText,true);return;}
-    if(desired>=0&&out["on"].as<bool>()!=(desired==1)){out["error"]="Zásuvka nepotvrdila požadovaný stav.";jsonReply(409,out.as<JsonVariantConst>());return;}
+    if(desired>=0&&out["on"].as<bool>()!=(desired==1)){out["error"]="The plug did not confirm the requested state.";jsonReply(409,out.as<JsonVariantConst>());return;}
     jsonReply(200,out.as<JsonVariantConst>());return;
   }
-  replyError(404,"Neznáme API.");
+  replyError(404,"Unknown API route.");
 }
 void setup(){
   Serial.begin(115200);
   String pwd=PANDA_PASSWORD;
-  if(pwd.length()<12||pwd=="CHANGE-THIS-BEFORE-USE"){Serial.println("Nastav vlastné heslo v secrets.h.");return;}
-  for(size_t i=0;i<pwd.length();i++)if(pwd[i]<33||pwd[i]>126){Serial.println("Heslo musí byť ASCII bez medzier.");return;}
-  if(!storageBegin()||!loadDb()){Serial.println("Úložisko nie je dostupné alebo je konfigurácia poškodená.");return;}
+  if(pwd.length()<12||pwd=="CHANGE-THIS-BEFORE-USE"){Serial.println("Set your own password in secrets.h.");return;}
+  for(size_t i=0;i<pwd.length();i++)if(pwd[i]<33||pwd[i]>126){Serial.println("Use ASCII characters without spaces for the password.");return;}
+  if(!storageBegin()||!loadDb()){Serial.println("Storage is unavailable or the configuration is corrupt.");return;}
 #if PANDA_ENABLE_USB_HID
-  if(!hidBegin())Serial.println("USB klávesnica nedostupná.");
+  if(!hidBegin())Serial.println("USB keyboard unavailable.");
 #endif
   wifiStart();
   Serial.print("Hub: http://");Serial.println(WiFi.localIP());

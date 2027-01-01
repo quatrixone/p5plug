@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sk">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,34 +13,34 @@
     <form id="loginForm" class="console-panel">
       <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
 
-      <h1>Prihlásenie</h1>
-      <label>Meno<input name="username" autocomplete="username" required value="admin"></label>
-      <label>Heslo<input name="password" type="password" autocomplete="current-password" required></label>
+      <h1>Sign in</h1>
+      <label>Username<input name="username" autocomplete="username" required value="admin"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <p id="loginError" role="alert"></p>
-      <button class="button primary">Prihlásiť sa</button>
+      <button class="button primary">Sign in</button>
     </form>
   </main>
   <div class="shell" hidden>
     <aside class="sidebar">
       <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
 
-      <nav aria-label="Hlavná navigácia">
+      <nav aria-label="Main navigation">
         <a href="#dashboard" data-tab="dashboard">Dashboard</a>
         <a href="#remoteplay" data-tab="remoteplay">Remote Play</a>
-        <a href="#payloads" data-tab="payloads">Payloady</a>
+        <a href="#payloads" data-tab="payloads">Payloads</a>
         <a href="#console" data-tab="console">PlayStation</a>
-        <a href="#devices" data-tab="devices">Zásuvky</a>
+        <a href="#devices" data-tab="devices">Plugs</a>
       </nav>
-      <div class="hub-panel"><span class="led"></span><div><b id="hubName">Pripájanie</b><small id="hubPlatform">Lokálny hub</small></div></div>
+      <div class="hub-panel"><span class="led"></span><div><b id="hubName">Connecting</b><small id="hubPlatform">Local hub</small></div></div>
 
-      <button id="logout" class="button secondary" hidden>Odhlásiť sa</button>
+      <button id="logout" class="button secondary" hidden>Sign out</button>
     </aside>
     <main>
       <header class="topbar">
         <h1 id="pageTitle">Dashboard</h1>
         <div class="actions">
-          <button id="refresh" class="button secondary" type="button">↻ Obnoviť</button>
-          <button id="add" class="button primary" type="button" hidden>＋ Pridať zásuvku</button>
+          <button id="refresh" class="button secondary" type="button">↻ Refresh</button>
+          <button id="add" class="button primary" type="button" hidden>＋ Add plug</button>
         </div>
       </header>
       <section id="dashboard" data-page>
@@ -50,21 +50,21 @@
             <p id="overviewState" class="subtitle"></p>
             <div class="console-actions">
               <a class="button primary" id="overviewRemote" href="#remoteplay" hidden>Remote Play</a>
-              <a class="button secondary" href="#console">Ovládanie</a>
-              <a class="button secondary" id="overviewPayload" href="#payloads" hidden>Payloady</a>
+              <a class="button secondary" href="#console">Controls</a>
+              <a class="button secondary" id="overviewPayload" href="#payloads" hidden>Payloads</a>
             </div>
           </article>
           <article class="console-panel">
-            <h2>Zásuvky</h2>
-            <p id="lastUpdate" class="subtitle">Čakám na načítanie</p>
-            <div class="console-actions"><a class="button secondary" href="#devices">Zobraziť zásuvky</a></div>
+            <h2>Plugs</h2>
+            <p id="lastUpdate" class="subtitle">Waiting for data</p>
+            <div class="console-actions"><a class="button secondary" href="#devices">View plugs</a></div>
           </article>
         </div>
-        <section class="summary" aria-label="Prehľad">
-        <article class="metric"><span class="metric-label">Zariadenia</span><strong id="total">—</strong><small>Pridané do hubu</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot green"></span> Zapnuté</span><strong id="onCount">—</strong><small>Potvrdený stav</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot gray"></span> Vypnuté</span><strong id="offCount">—</strong><small>Potvrdený stav</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot orange"></span> Nedostupné</span><strong id="unknownCount">—</strong><small>Bez potvrdenia</small></article>
+        <section class="summary" aria-label="Overview">
+        <article class="metric"><span class="metric-label">Devices</span><strong id="total">—</strong><small>Added to hub</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot green"></span> On</span><strong id="onCount">—</strong><small>Confirmed state</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot gray"></span> Off</span><strong id="offCount">—</strong><small>Confirmed state</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot orange"></span> Unavailable</span><strong id="unknownCount">—</strong><small>Unconfirmed</small></article>
       </section>
 
       </section>
@@ -74,101 +74,101 @@
         <fieldset id="ps5Controls">
           <section id="remoteplay" data-page hidden>
             <div class="console-panel">
-              <h2>Nastavenia PS5</h2>
+              <h2>PS5 settings</h2>
               <form id="ps5Settings" class="form-grid">
-              <label>IP adresa PS5<input id="ps5Ip" required maxlength="15" placeholder="192.168.1.50"></label>
-              <button class="button secondary">Uložiť adresu</button>
+              <label>PS5 IP address<input id="ps5Ip" required maxlength="15" placeholder="192.168.1.50"></label>
+              <button class="button secondary">Save address</button>
             </form>
 
             </div>
             <div class="console-panel">
-              <h2>Spárovať PS5 pre Remote Play</h2>
-              <div class="console-actions" role="group" aria-label="Stav účtu">
-                <button class="button primary" type="button" id="activated" aria-pressed="true">PSN aktivovaný</button>
-                <button class="button secondary" type="button" id="offline" aria-pressed="false">Neaktivovaný / Offline</button>
+              <h2>Pair PS5 for Remote Play</h2>
+              <div class="console-actions" role="group" aria-label="Account status">
+                <button class="button primary" type="button" id="activated" aria-pressed="true">PSN activated</button>
+                <button class="button secondary" type="button" id="offline" aria-pressed="false">Not activated / Offline</button>
               </div>
-              <div class="console-actions" role="group" aria-label="Spôsob párovania">
-                <button class="button primary" type="button" id="automatic" aria-pressed="true">Jailbreak · Automaticky</button>
-                <button class="button secondary" type="button" id="manual" aria-pressed="false">Bez jailbreaku · Ručne</button>
+              <div class="console-actions" role="group" aria-label="Pairing method">
+                <button class="button primary" type="button" id="automatic" aria-pressed="true">Jailbreak · Automatic</button>
+                <button class="button secondary" type="button" id="manual" aria-pressed="false">No jailbreak · Manual</button>
               </div>
               <p id="pairInfo" class="subtitle"></p>
               <div id="autoPair">
-                <button class="button primary" id="pairNow" type="button">Spárovať jedným kliknutím</button>
+                <button class="button primary" id="pairNow" type="button">Pair in one click</button>
                 <details id="pairSteps">
-                  <summary>Jednotlivé kroky</summary>
+                  <summary>Individual steps</summary>
                   <div class="console-actions">
-                    <button class="button secondary" type="button" id="activateAccount">Skontrolovať / aktivovať účet</button>
-                    <button class="button secondary" type="button" id="getPin">Získať PIN z PS5</button>
-                    <button class="button secondary" type="button" id="pairPin">Spárovať získaným PIN-om</button>
+                    <button class="button secondary" type="button" id="activateAccount">Check / activate account</button>
+                    <button class="button secondary" type="button" id="getPin">Get PIN from PS5</button>
+                    <button class="button secondary" type="button" id="pairPin">Pair with retrieved PIN</button>
                   </div>
                 </details>
               </div>
               <div id="accountDetails">
-                <h3>Účet PSN</h3>
+                <h3>PSN account</h3>
                 <div class="console-actions">
                   <a class="button primary" id="sonyLogin" target="_blank" rel="noopener noreferrer">Open Sony login</a>
-                  <button type="button" class="button secondary" id="manualAccount" aria-controls="manualAccountForm" aria-expanded="false">Zadať PSN ID ručne</button>
-                  <button type="button" class="button secondary" id="sonyForget" hidden>Odpojiť účet</button>
+                  <button type="button" class="button secondary" id="manualAccount" aria-controls="manualAccountForm" aria-expanded="false">Enter PSN ID manually</button>
+                  <button type="button" class="button secondary" id="sonyForget" hidden>Unlink account</button>
                 </div>
                 <p id="sonyStatus" class="help" role="status"></p>
                 <form id="sonyForm" class="form-grid" hidden>
-                  <label class="wide">Návratová URL po prihlásení
+                  <label class="wide">Redirect URL after sign-in
                     <input type="url" id="sonyUrl" required autocomplete="off" spellcheck="false" maxlength="4096" placeholder="https://remoteplay.dl.playstation.net/remoteplay/redirect?code=…">
                   </label>
-                  <button class="button primary wide">Prepojiť účet</button>
+                  <button class="button primary wide">Link account</button>
                 </form>
                 <form id="manualAccountForm" class="form-grid" hidden>
-                  <label>ID účtu PSN<input id="ps5Account" required maxlength="20" placeholder="Číslo alebo Base64" autocomplete="off" spellcheck="false"></label>
-                  <button class="button primary">Prepojiť účet</button>
+                  <label>PSN account ID<input id="ps5Account" required maxlength="20" placeholder="Decimal or Base64" autocomplete="off" spellcheck="false"></label>
+                  <button class="button primary">Link account</button>
                 </form>
               </div>
               <form id="ps5Pair" class="form-grid" hidden>
-                <label>Kód z PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4}" maxlength="9" placeholder="1234 5678" autocomplete="off"></label>
-                <button class="button primary">Spárovať cez PIN</button>
+                <label>Code from PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4}" maxlength="9" placeholder="1234 5678" autocomplete="off"></label>
+                <button class="button primary">Pair with PIN</button>
               </form>
-              <button id="forgetPair" class="button secondary" type="button" hidden>Odstrániť párovanie</button>
+              <button id="forgetPair" class="button secondary" type="button" hidden>Remove pairing</button>
             </div>
             <div class="console-panel">
-              <h2>Ovládač</h2>
+              <h2>Controller</h2>
               <div class="console-actions">
-              <button class="button secondary" data-ps5="wake">Prebudiť PS5</button>
-              <button class="button secondary" data-ps5="connect">Pripojiť ovládač</button>
-              <button class="button secondary" data-ps5="stop">Odpojiť</button>
+              <button class="button secondary" data-ps5="wake">Wake PS5</button>
+              <button class="button secondary" data-ps5="connect">Connect controller</button>
+              <button class="button secondary" data-ps5="stop">Disconnect</button>
             </div>
             <div id="ps5Pad" hidden><div class="console-actions" id="ps5Buttons"></div></div>
 
             </div>
           </section>
           <section id="payloads" data-page hidden class="console-panel">
-            <h2>Odoslať súbor na PS5</h2>
+            <h2>Send file to PS5</h2>
             <form id="ps5Payload" class="form-grid">
-              <label>Payload pre PS5 (.elf alebo .bin)<input id="ps5File" type="file" accept=".elf,.bin" required></label>
-              <button class="button primary">Odoslať payload</button>
-              <p class="help wide">Na konzole musí bežať prijímač payloadov na porte 9021.</p>
+              <label>PS5 payload (.elf or .bin)<input id="ps5File" type="file" accept=".elf,.bin" required></label>
+              <button class="button primary">Send payload</button>
+              <p class="help wide">The console needs a payload loader on port 9021.</p>
             </form>
 
           </section>
         </fieldset>
       </section>
-      <section class="console-panel" id="console" data-page hidden aria-label="Ovládanie PlayStation">
+      <section class="console-panel" id="console" data-page hidden aria-label="PlayStation controls">
         <div class="console-head">
-          <div class="console-title"><span class="console-icon" aria-hidden="true">⌁</span><div><h2 id="consoleTitle">PlayStation</h2><p id="consoleState">Pripájanie k PS Reactor…</p></div></div>
-          <a class="button secondary" id="reactorLink" target="_blank" rel="noopener noreferrer" hidden>Otvoriť PS Reactor ↗</a>
+          <div class="console-title"><span class="console-icon" aria-hidden="true">⌁</span><div><h2 id="consoleTitle">PlayStation</h2><p id="consoleState">Connecting to PS Reactor…</p></div></div>
+          <a class="button secondary" id="reactorLink" target="_blank" rel="noopener noreferrer" hidden>Open PS Reactor ↗</a>
         </div>
         <div class="console-info" id="consoleInfo" hidden>
           <div><small>Reactor</small><strong id="reactorVersion">—</strong></div>
-          <div><small>Automatický pass</small><strong id="autoPass">—</strong></div>
-          <div><small>Aktívna operácia</small><strong id="reactorHolder">—</strong></div>
-          <div><small>Posledný výsledok</small><strong id="reactorResult">—</strong></div>
+          <div><small>Automatic pass</small><strong id="autoPass">—</strong></div>
+          <div><small>Current operation</small><strong id="reactorHolder">—</strong></div>
+          <div><small>Last result</small><strong id="reactorResult">—</strong></div>
         </div>
         <div id="consoleActions" class="console-actions">
-          <button class="button primary" data-action="wake" disabled>Prebudiť</button>
-          <button class="button secondary" data-action="rest" disabled>Režim odpočinku</button>
-          <button class="button secondary" data-action="restart" disabled>Reštartovať</button>
-          <button class="button secondary" data-action="bt_wake" disabled hidden>Zapnúť cez Bluetooth</button>
-          <button class="button secondary" data-action="recovery_key" disabled hidden>Odoslať kláves obnovy</button>
+          <button class="button primary" data-action="wake" disabled>Wake</button>
+          <button class="button secondary" data-action="rest" disabled>Rest mode</button>
+          <button class="button secondary" data-action="restart" disabled>Restart</button>
+          <button class="button secondary" data-action="bt_wake" disabled hidden>Power on via Bluetooth</button>
+          <button class="button secondary" data-action="recovery_key" disabled hidden>Send recovery key</button>
           <div id="hidControls" hidden>
-            <label for="hidKey">USB klávesnica</label>
+            <label for="hidKey">USB keyboard</label>
             <select id="hidKey">
               <option value="enter">Enter</option><option value="escape">Esc</option><option value="space">Space</option>
               <option value="tab">Tab</option><option value="backspace">Backspace</option>
@@ -177,61 +177,61 @@
               <option value="f5">F5</option><option value="f6">F6</option><option value="f7">F7</option><option value="f8">F8</option>
               <option value="f9">F9</option><option value="f10">F10</option><option value="f11">F11</option><option value="f12">F12</option>
             </select>
-            <button class="button secondary" data-action="hid_macro" disabled>Odoslať kláves</button>
+            <button class="button secondary" data-action="hid_macro" disabled>Send key</button>
           </div>
-          <button class="button secondary" data-action="auto_on" disabled>Zapnúť auto pass</button>
-          <button class="button secondary" data-action="auto_off" disabled>Pozastaviť auto pass</button>
-          <button class="button secondary" data-action="stop_pass" disabled>Zastaviť pass</button>
+          <button class="button secondary" data-action="auto_on" disabled>Enable auto pass</button>
+          <button class="button secondary" data-action="auto_off" disabled>Pause auto pass</button>
+          <button class="button secondary" data-action="stop_pass" disabled>Stop pass</button>
         </div>
         <p id="consoleNotice" role="status" hidden></p>
-        <div class="console-plugins" id="consolePlugins" hidden><h3>Pluginy Reactor</h3><div id="pluginList"></div></div>
-        <p class="console-warning">Nevypínaj napájanie bežiacej konzoly ani v režime odpočinku. Zásuvka nenahrádza bezpečné vypnutie konzoly.</p>
+        <div class="console-plugins" id="consolePlugins" hidden><h3>Reactor plugins</h3><div id="pluginList"></div></div>
+        <p class="console-warning">Keep the console powered while running or in rest mode. Shut it down safely before switching off the plug.</p>
       </section>
 
-      <section id="devices" data-page hidden aria-label="Zoznam zásuviek">
-        <div class="section-head"><h2>Zariadenia</h2><div class="filters"><label for="filter" class="sr-only">Filtrovať stav</label><select id="filter"><option value="all">Všetky zariadenia</option><option value="on">Zapnuté</option><option value="off">Vypnuté</option><option value="unknown">Nedostupné</option></select></div></div>
+      <section id="devices" data-page hidden aria-label="Plug list">
+        <div class="section-head"><h2>Devices</h2><div class="filters"><label for="filter" class="sr-only">Filter by state</label><select id="filter"><option value="all">All devices</option><option value="on">On</option><option value="off">Off</option><option value="unknown">Unavailable</option></select></div></div>
         <p id="notice" role="status" hidden></p>
         <div id="grid" class="grid" aria-live="polite"></div>
-        <div id="empty" class="empty" hidden><div class="plug-icon" aria-hidden="true"></div><h3>Zatiaľ tu nemáš zásuvky</h3><p>Pridaj zásuvku podľa IP adresy alebo si vytvor testovaciu simuláciu.</p><button class="button primary" id="emptyAdd">＋ Pridať zariadenie</button></div>
+        <div id="empty" class="empty" hidden><div class="plug-icon" aria-hidden="true"></div><h3>No plugs yet</h3><p>Add a plug by IP address or create a simulated plug.</p><button class="button primary" id="emptyAdd">＋ Add device</button></div>
       </section>
 
     </main>
   </div>
   <dialog id="dialog">
     <form id="deviceForm">
-      <div class="dialog-head"><div><p class="eyebrow">NOVÉ ZARIADENIE</p><h2>Pridať zásuvku</h2></div><button id="close" class="icon-button" type="button" aria-label="Zavrieť">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow">NEW DEVICE</p><h2>Add plug</h2></div><button id="close" class="icon-button" type="button" aria-label="Close">×</button></div>
       <div class="form-grid">
-        <label>Názov<input name="name" required maxlength="64" placeholder="Napr. Pracovný stôl"></label>
-        <label>Miestnosť<input name="room" maxlength="64" placeholder="Pracovňa"></label>
-        <label class="wide">Konektor<select name="provider" id="provider"></select></label>
+        <label>Name<input name="name" required maxlength="64" placeholder="e.g. Desk"></label>
+        <label>Room<input name="room" maxlength="64" placeholder="Office"></label>
+        <label class="wide">Connector<select name="provider" id="provider"></select></label>
         <p class="wide help" id="providerHelp"></p>
-        <label class="wide field" data-for="shelly1 shelly2 tasmota tuya home_assistant homey bridge">IP adresa / port<input name="host" maxlength="64" placeholder="192.168.1.50" required></label>
-        <label class="field" data-for="shelly1 shelly2 tasmota tuya">Kanál / DPS<input name="channel" type="number" min="0" max="255" required></label>
-        <label class="field" data-for="tuya">Verzia protokolu<select name="version"><option>3.1</option><option>3.2</option><option selected>3.3</option><option>3.4</option><option>3.5</option></select></label>
-        <label class="wide field" data-for="tuya home_assistant homey bridge">ID zariadenia / entita<input name="device_id" maxlength="128" required placeholder="switch.zasuvka"></label>
-        <div class="wide field" data-for="matter"><label>Spárovaná Matter zásuvka<select id="matterOutlet" name="matter_outlet" required></select></label><div class="actions"><button type="button" class="button secondary" id="matterReload">Načítať zásuvky</button><button type="button" class="button secondary" id="matterPair">Spárovať Matter</button></div><p class="help" id="matterListStatus" role="status"></p></div>
+        <label class="wide field" data-for="shelly1 shelly2 tasmota tuya home_assistant homey bridge">IP address / port<input name="host" maxlength="64" placeholder="192.168.1.50" required></label>
+        <label class="field" data-for="shelly1 shelly2 tasmota tuya">Channel / DPS<input name="channel" type="number" min="0" max="255" required></label>
+        <label class="field" data-for="tuya">Protocol version<select name="version"><option>3.1</option><option>3.2</option><option selected>3.3</option><option>3.4</option><option>3.5</option></select></label>
+        <label class="wide field" data-for="tuya home_assistant homey bridge">Device ID / entity<input name="device_id" maxlength="128" required placeholder="switch.zasuvka"></label>
+        <div class="wide field" data-for="matter"><label>Paired Matter plug<select id="matterOutlet" name="matter_outlet" required></select></label><div class="actions"><button type="button" class="button secondary" id="matterReload">Load plugs</button><button type="button" class="button secondary" id="matterPair">Pair Matter device</button></div><p class="help" id="matterListStatus" role="status"></p></div>
         <label class="wide field" data-for="tuya">Local Key<input name="local_key" type="password" maxlength="16" minlength="16" autocomplete="off" required></label>
-        <label class="field" data-for="shelly1 shelly2 tasmota">Používateľ (voliteľné)<input name="username" maxlength="64" autocomplete="off"></label>
-        <label class="field" data-for="shelly1 shelly2 tasmota">Heslo (voliteľné)<input name="password" type="password" maxlength="128" autocomplete="off"></label>
-        <label class="wide field" data-for="home_assistant homey bridge">API token / heslo hubu<input name="token" type="password" maxlength="512" autocomplete="off" required></label>
+        <label class="field" data-for="shelly1 shelly2 tasmota">Username (optional)<input name="username" maxlength="64" autocomplete="off"></label>
+        <label class="field" data-for="shelly1 shelly2 tasmota">Password (optional)<input name="password" type="password" maxlength="128" autocomplete="off"></label>
+        <label class="wide field" data-for="home_assistant homey bridge">API token / hub password<input name="token" type="password" maxlength="512" autocomplete="off" required></label>
       </div>
       <p class="error" id="formError" role="alert" hidden></p>
-      <div class="dialog-actions"><button class="button secondary" id="cancel" type="button">Zrušiť</button><button class="button primary" id="save" type="submit">Pridať zásuvku</button></div>
+      <div class="dialog-actions"><button class="button secondary" id="cancel" type="button">Cancel</button><button class="button primary" id="save" type="submit">Add plug</button></div>
     </form>
   </dialog>
   <dialog id="matterDialog">
     <form id="matterForm">
-      <div class="dialog-head"><div><h2>Spárovať Matter zásuvku</h2><p class="help">V Google Home otvor nastavenia Matter zariadenia a vytvor nový párovací kód.</p></div><button type="button" class="icon-button" id="matterClose" aria-label="Zavrieť">×</button></div>
+      <div class="dialog-head"><div><h2>Pair a Matter plug</h2><p class="help">Open the Matter device settings in Google Home and generate a new pairing code.</p></div><button type="button" class="icon-button" id="matterClose" aria-label="Close">×</button></div>
       <div class="form-grid">
-        <label class="wide">Matter pairing code<input name="code" required maxlength="253" placeholder="MT:… / 11- alebo 21-miestny kód" autocomplete="off"></label>
-        <label class="wide"><span>Spôsob párovania</span><select name="network_only" id="matterMode"><option value="true">Už pripojené k sieti (Multi-Admin)</option><option value="false">Nové Wi-Fi zariadenie (BLE)</option></select></label>
+        <label class="wide">Matter pairing code<input name="code" required maxlength="253" placeholder="MT:… / 11 or 21 digit code" autocomplete="off"></label>
+        <label class="wide"><span>Pairing method</span><select name="network_only" id="matterMode"><option value="true">Already on the network (Multi-Admin)</option><option value="false">New Wi-Fi device (BLE)</option></select></label>
         <label class="wide" id="matterWifi" hidden>Wi-Fi SSID<input name="ssid" maxlength="32" autocomplete="off" disabled></label>
-        <label class="wide" id="matterPassword" hidden>Wi-Fi heslo<input name="password" maxlength="64" type="password" autocomplete="off" disabled></label>
+        <label class="wide" id="matterPassword" hidden>Wi-Fi password<input name="password" maxlength="64" type="password" autocomplete="off" disabled></label>
       </div>
       <p class="help" id="matterPairStatus" role="status"></p>
-      <div class="dialog-actions"><button type="button" class="button secondary" id="matterCancel">Zrušiť</button><button type="submit" class="button primary" id="matterSubmit">Spárovať</button></div>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="matterCancel">Cancel</button><button type="submit" class="button primary" id="matterSubmit">Pair</button></div>
     </form>
   </dialog>
-  <template id="cardTemplate"><article class="device-card"><div class="device-top"><div class="plug-icon" aria-hidden="true"></div><span class="status"></span></div><h3 class="name"></h3><p class="room"></p><div class="detail"><span class="provider"></span><span class="power"></span></div><div class="device-bottom"><div><small>Napájanie</small><strong class="powerText"></strong></div><button class="toggle" role="switch" aria-checked="false" aria-label="Zmeniť stav zásuvky"><span></span></button></div><div class="card-footer"><button class="text-button check" type="button">Overiť stav</button><button class="text-button copy-id" type="button">ID</button><button class="text-button remove" type="button">Odstrániť</button></div><p class="device-error" hidden></p></article></template>
+  <template id="cardTemplate"><article class="device-card"><div class="device-top"><div class="plug-icon" aria-hidden="true"></div><span class="status"></span></div><h3 class="name"></h3><p class="room"></p><div class="detail"><span class="provider"></span><span class="power"></span></div><div class="device-bottom"><div><small>Power</small><strong class="powerText"></strong></div><button class="toggle" role="switch" aria-checked="false" aria-label="Toggle plug"><span></span></button></div><div class="card-footer"><button class="text-button check" type="button">Check status</button><button class="text-button copy-id" type="button">ID</button><button class="text-button remove" type="button">Remove</button></div><p class="device-error" hidden></p></article></template>
 </body>
 </html>

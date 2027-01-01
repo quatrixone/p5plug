@@ -23,7 +23,7 @@ def address(raw):
     if not raw: return ""
     p=urllib.parse.urlsplit(raw)
     if p.scheme not in ("http","https") or not p.hostname or p.username or p.password or p.query or p.fragment or p.path not in ("","/"):
-        raise ValueError("Reactor/Waker URL musí byť http(s)://host:port bez prihlasovacích údajov.")
+        raise ValueError("Use an http(s)://host:port URL without credentials for Reactor or the waker.")
     _=p.port
     return raw.rstrip("/")
 
@@ -44,7 +44,7 @@ class ReactorClient:
         self.waker_url=address(waker_url)
         self.waker_user=waker_user
         self.waker_pass=waker_pass
-        if console_kind not in ("PS5","PS4"):raise ValueError("P5_CONSOLE_KIND musí byť PS5 alebo PS4.")
+        if console_kind not in ("PS5","PS4"):raise ValueError("P5_CONSOLE_KIND must be PS5 or PS4.")
         self.console_kind=console_kind
         self.hid=HidKeyboard(hid_device,recovery_key)
         self.native_waker_url=address(native_waker_url)
@@ -66,7 +66,7 @@ class ReactorClient:
     @property
     def waker_enabled(self):return bool(self.native_waker_url or (self.waker_url and self.waker_user and self.waker_pass))
     def call(self,path,body=None):
-        if not self.enabled:raise ReactorError("Nastav P5_REACTOR_URL a P5_REACTOR_PASSWORD.",503)
+        if not self.enabled:raise ReactorError("Set P5_REACTOR_URL and P5_REACTOR_PASSWORD.",503)
         headers={"Accept":"application/json","Authorization":"Basic "+base64.b64encode(("reactor:"+self.password).encode()).decode()}
         if body is not None:
             headers.update({"Content-Type":"application/json","Origin":self.url})
@@ -75,16 +75,16 @@ class ReactorClient:
         try:
             with opener.open(req,timeout=5) as r:
                 raw=r.read(1048577)
-                if len(raw)>1048576:raise ReactorError("Reactor odpovedal príliš veľkou správou.")
+                if len(raw)>1048576:raise ReactorError("Reactor returned an oversized response.")
                 result=json.loads(raw)
-                if not isinstance(result,dict):raise ReactorError("Neočakávaný formát Reactor API.")
+                if not isinstance(result,dict):raise ReactorError("Unexpected Reactor API response format.")
                 return result
         except urllib.error.HTTPError as e:
-            if e.code==409:raise ReactorError("Reactor je zaneprázdnený alebo odmietol operáciu.",409) from None
-            if e.code in (401,403):raise ReactorError("Reactor odmietol autentifikáciu alebo požiadavku.") from None
-            if e.code==503:raise ReactorError("Reactor nie je nakonfigurovaný; dokonči reactor setup.") from None
-            raise ReactorError(f"Reactor odpovedal HTTP {e.code}.") from None
-        except (OSError,ValueError):raise ReactorError("Reactor nedostupný alebo nevrátil platné JSON.") from None
+            if e.code==409:raise ReactorError("Reactor is busy or rejected the operation.",409) from None
+            if e.code in (401,403):raise ReactorError("Reactor rejected the credentials or request.") from None
+            if e.code==503:raise ReactorError("Reactor is not configured. Complete reactor setup.") from None
+            raise ReactorError(f"Reactor returned HTTP {e.code}.") from None
+        except (OSError,ValueError):raise ReactorError("Reactor is unavailable or returned invalid JSON.") from None
     def status(self):
         base={"enabled":self.enabled,"available":False,"web_url":self.public_url,
               "bt_waker":self.waker_enabled,"console_kind":self.console_kind,"hid":self.hid.status()}
@@ -117,7 +117,7 @@ class ReactorClient:
                     "last_power":clean_record(power.get("last"))}
         except ReactorError as exc:return {**base,"error":str(exc)}
     def action(self,action,steps=None):
-        if not isinstance(action,str) or action not in ACTIONS:raise ReactorError("Nepodporovaná konzolová akcia.",400)
+        if not isinstance(action,str) or action not in ACTIONS:raise ReactorError("Unsupported console action.",400)
         if action=="bt_wake":return self.bt_wake()
         if action in ("recovery_key","hid_macro"):
             try:
@@ -148,7 +148,7 @@ class ReactorClient:
             if self.native_call("/wake",True).get("accepted") is not True:
                 raise ReactorError("Native Bluetooth wake was not accepted.")
             return {"requested":"bt_wake","accepted":True,"console_confirmed":False}
-        if not self.waker_enabled:raise ReactorError("BT waker nie je nakonfigurovaný.",503)
+        if not self.waker_enabled:raise ReactorError("The Bluetooth waker is not configured.",503)
         path="/button/"+urllib.parse.quote(self.console_kind+" Power On",safe="")+"/press"
         mgr=urllib.request.HTTPPasswordMgrWithDefaultRealm()
         mgr.add_password(None,self.waker_url,self.waker_user,self.waker_pass)
@@ -156,5 +156,5 @@ class ReactorClient:
         try:
             with opener.open(urllib.request.Request(self.waker_url+path,data=b"",method="POST"),timeout=5) as resp:
                 resp.read(4096)
-            return {"requested":"bt_wake","accepted":True,"note":"Bluetooth požiadavka odoslaná; konzola zatiaľ nepotvrdila zapnutie."}
-        except (OSError,ValueError):raise ReactorError("BT waker odmietol požiadavku alebo je nedostupný.") from None
+            return {"requested":"bt_wake","accepted":True,"note":"Bluetooth request sent. The console has yet to confirm power-on."}
+        except (OSError,ValueError):raise ReactorError("The Bluetooth waker rejected the request or is unavailable.") from None
