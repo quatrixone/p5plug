@@ -16,6 +16,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from app import sony
 from app.ps5 import PS5
 from app.reactor import ReactorClient, ReactorError
 from app.matter import MatterClient, MatterError, node_id, endpoint_id
@@ -355,6 +356,9 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.server.matter.commission(data.get("code"),data.get("network_only",True),data.get("ssid",""),data.get("password",""))
                 self.reply(201,result)
             finally:self.server.matter_lock.release()
+            return
+        if path=="/api/ps5/sony/login-url" and self.command=="GET":
+            self.reply(200,{"url":sony.login_url()})
             return
         if path in ("/api/ps5","/api/ps5/payload") and self.command=="POST":
             self.reply(200,self.server.ps5.request(self,path.endswith("/payload")));return

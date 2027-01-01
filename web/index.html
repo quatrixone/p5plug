@@ -30,7 +30,6 @@
         <a href="#payloads" data-tab="payloads">Payloady</a>
         <a href="#console" data-tab="console">PlayStation</a>
         <a href="#devices" data-tab="devices">Zásuvky</a>
-        <a href="#connection" data-tab="connection">Hub</a>
       </nav>
       <div class="hub-panel"><span class="led"></span><div><b id="hubName">Pripájanie</b><small id="hubPlatform">Lokálny hub</small></div></div>
 
@@ -104,12 +103,23 @@
                   </div>
                 </details>
               </div>
-              <details id="accountDetails">
-                <summary>Prepojiť účet PSN</summary>
-                <div class="form-grid">
-                  <label>ID účtu PSN<input id="ps5Account" maxlength="20" placeholder="Číslo alebo Base64" autocomplete="off"></label>
+              <div id="accountDetails">
+                <h3>Účet PSN</h3>
+                <div class="console-actions">
+                  <a class="button secondary" id="sonyLogin" target="_blank" rel="noopener noreferrer">Open Sony login</a>
+                  <button type="button" class="button secondary" id="sonyForget" hidden>Odpojiť účet Sony</button>
                 </div>
-              </details>
+                <p id="sonyStatus" class="help" role="status"></p>
+                <form id="sonyForm" class="form-grid" hidden>
+                  <label class="wide">Návratová URL po prihlásení
+                    <input type="url" id="sonyUrl" required autocomplete="off" spellcheck="false" maxlength="4096" placeholder="https://remoteplay.dl.playstation.net/remoteplay/redirect?code=…">
+                  </label>
+                  <button class="button primary wide">Prepojiť účet</button>
+                </form>
+                <div class="form-grid">
+                  <label>ID účtu PSN<input id="ps5Account" maxlength="20" placeholder="Číslo alebo Base64 · voliteľné pri prepojení" autocomplete="off"></label>
+                </div>
+              </div>
               <form id="ps5Pair" class="form-grid" hidden>
                 <label>Kód z PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4}" maxlength="9" placeholder="1234 5678" autocomplete="off"></label>
                 <button class="button primary">Spárovať cez PIN</button>
@@ -183,12 +193,6 @@
         <div id="empty" class="empty" hidden><div class="plug-icon" aria-hidden="true"></div><h3>Zatiaľ tu nemáš zásuvky</h3><p>Pridaj zásuvku podľa IP adresy alebo si vytvor testovaciu simuláciu.</p><button class="button primary" id="emptyAdd">＋ Pridať zariadenie</button></div>
       </section>
 
-      <section id="connection" data-page hidden class="console-panel">
-        <h2 id="hubDetails">Lokálny hub</h2>
-        <p id="hubAddress" class="subtitle"></p>
-        <p id="hubConnectors"></p>
-        <p id="hubLimit"></p>
-      </section>
     </main>
   </div>
   <dialog id="dialog">

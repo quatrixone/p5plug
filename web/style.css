@@ -55,3 +55,9 @@ main { min-width: 0; }
 #pairInfo { margin-top: 16px; }
 #ps5Controls .console-actions button { white-space: normal; }
 #ps5Notice:not(:empty) { position: sticky; top: 8px; z-index: 1; background: #152b42; padding: 12px; border-radius: 10px; }
+
+#sonyStatus { margin-top: 12px; }
+#sonyLogin:not([href]) { opacity: .6; cursor: default; }
+#accountDetails { padding-top: 18px; border-top: 1px solid var(--line); }
+#accountDetails .console-actions { margin-top: 10px; }
+#accountDetails .form-grid label { grid-column: 1/-1; }

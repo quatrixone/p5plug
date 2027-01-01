@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.ps5 import PS5
+from app import sony
 from app.reactor import ReactorError
 
 
@@ -74,3 +75,26 @@ class PS5Tests(unittest.TestCase):
             with self.assertRaises(ReactorError):
                 self.ps5.action({"action": "auto_pair"})
             run.assert_not_called()
+
+    @patch("app.sony.credentials", return_value=("client", "secret"))
+    @patch("app.sony.urllib.request.build_opener")
+    def test_sony_link_keeps_pairing_and_discards_tokens(self, opener, credentials):
+        self.ps5.save({"ip": "10.0.0.127", "key": "12345678", "morning": "ab" * 16})
+        result = opener.return_value.open.return_value.__enter__.return_value
+        result.read.side_effect = [b'{"access_token":"temporary-token"}', b'{"user_id":"42"}']
+        status = self.ps5.action({"action": "sony_link", "redirect_url": sony.REDIRECT + "?code=demo"})
+        self.assertTrue(status["sony_linked"])
+        self.assertTrue(status["paired"])
+        self.assertNotIn("temporary-token", self.path.read_text())
+        self.assertNotIn("sony_id", status)
+        self.assertEqual(self.ps5.profile["sony_id"], self.ps5.account_id("42"))
+        self.assertTrue(self.ps5.action({"action": "sony_unlink"})["paired"])
+        self.assertFalse(self.ps5.status()["sony_linked"])
+
+    @patch("app.sony.urllib.request.build_opener")
+    def test_invalid_sony_redirect_rejected_before_network(self, opener):
+        for url in (sony.REDIRECT + ".other?code=demo", sony.REDIRECT + "?code=a&code=b",
+                    "https://example.test/redirect?code=demo"):
+            with self.assertRaises(ValueError):
+                sony.exchange(url)
+        opener.assert_not_called()

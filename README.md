@@ -19,7 +19,7 @@ For keyboard-first Docker on an independently powered Linux device, use `compose
 
 ## Dashboard and login
 
-The Linux hub opens a login form for admin and PANDA_PASSWORD. The session expires after 12 hours or on logout or server restart. Basic and Bearer authentication remain available for API clients. MCU firmware uses browser authentication. The dashboard links to Remote Play, payloads, PlayStation controls, plugs and hub details. The two PS5 tabs require the Linux hub.
+The Linux hub opens a login form for admin and PANDA_PASSWORD. The session expires after 12 hours or on logout or server restart. Basic and Bearer authentication remain available for API clients. MCU firmware uses browser authentication. The dashboard links to Remote Play, payloads, PlayStation controls and plugs. The two PS5 tabs require the Linux hub.
 
 ## PlayStation
 

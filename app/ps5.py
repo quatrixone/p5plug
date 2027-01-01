@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+from app import sony
 from app.reactor import ReactorError
 
 REMOTE = Path(__file__).resolve().parents[1] / "remoteplay"
@@ -34,12 +35,15 @@ class PS5:
 
     def status(self):
         return {"ip": self.profile.get("ip", ""), "paired": "key" in self.profile,
+                "sony_linked": bool(self.profile.get("sony_id")),
                 "ready": os.access(HELPER, os.X_OK),
                 "pin_elf": PIN_ELF.is_file(), "activate_elf": ACTIVATE_ELF.is_file(),
                 "pin_ready": bool(self.pending and time.monotonic() < self.pending[0]),
                 "connected": self.pad is not None and self.pad.poll() is None}
 
     def save(self, profile):
+        if "sony_id" in self.profile and "sony_id" not in profile and profile.get("ip")==self.profile.get("ip"):
+            profile["sony_id"] = self.profile["sony_id"]
         self.pending = None
         with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as f:
             f.write(json.dumps(profile).encode())
@@ -69,7 +73,7 @@ class PS5:
         return base64.b64encode(raw).decode("ascii")
 
     def pair(self, data):
-        account, pin = self.account_id(data.get("account")), data.get("pin")
+        account, pin = self.account_id(data.get("account") or self.profile.get("sony_id")), data.get("pin")
         if not isinstance(pin, str) or not re.fullmatch("[0-9]{8}", pin):
             raise ValueError("Zadaj osemmiestny kód z PS5.")
         ip = self.profile["ip"]
@@ -157,7 +161,7 @@ class PS5:
         if action in ("activate", "activate_pair"):
             if action == "activate_pair" and not PIN_ELF.is_file():
                 raise ReactorError("Chýba rp-get-pin.elf na hube.", 503)
-            self.activate(data.get("account"))
+            self.activate(data.get("account") or self.profile.get("sony_id"))
             if action == "activate":
                 return
         pair = self.pairing_elf(PIN_ELF)
@@ -188,6 +192,12 @@ class PS5:
             if str(ip) != self.profile.get("ip"):
                 self.stop()
                 self.save({"ip": str(ip)})
+        elif action in ("sony_link", "sony_unlink"):
+            if not self.profile.get("ip"):
+                raise ReactorError("Najprv ulož IP adresu PS5.", 409)
+            profile = self.profile.copy()
+            profile["sony_id"] = self.account_id(sony.exchange(data.get("redirect_url"))) if action == "sony_link" else None
+            self.save(profile)
         elif action == "stop":
             self.stop()
         elif action not in ("pair", "wake", "connect", "tap", "auto_pair", "activate_pair",
