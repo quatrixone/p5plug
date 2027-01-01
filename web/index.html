@@ -106,8 +106,9 @@
               <div id="accountDetails">
                 <h3>Účet PSN</h3>
                 <div class="console-actions">
-                  <a class="button secondary" id="sonyLogin" target="_blank" rel="noopener noreferrer">Open Sony login</a>
-                  <button type="button" class="button secondary" id="sonyForget" hidden>Odpojiť účet Sony</button>
+                  <a class="button primary" id="sonyLogin" target="_blank" rel="noopener noreferrer">Open Sony login</a>
+                  <button type="button" class="button secondary" id="manualAccount" aria-controls="manualAccountForm" aria-expanded="false">Zadať PSN ID ručne</button>
+                  <button type="button" class="button secondary" id="sonyForget" hidden>Odpojiť účet</button>
                 </div>
                 <p id="sonyStatus" class="help" role="status"></p>
                 <form id="sonyForm" class="form-grid" hidden>
@@ -116,9 +117,10 @@
                   </label>
                   <button class="button primary wide">Prepojiť účet</button>
                 </form>
-                <div class="form-grid">
-                  <label>ID účtu PSN<input id="ps5Account" maxlength="20" placeholder="Číslo alebo Base64 · voliteľné pri prepojení" autocomplete="off"></label>
-                </div>
+                <form id="manualAccountForm" class="form-grid" hidden>
+                  <label>ID účtu PSN<input id="ps5Account" required maxlength="20" placeholder="Číslo alebo Base64" autocomplete="off" spellcheck="false"></label>
+                  <button class="button primary">Prepojiť účet</button>
+                </form>
               </div>
               <form id="ps5Pair" class="form-grid" hidden>
                 <label>Kód z PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4}" maxlength="9" placeholder="1234 5678" autocomplete="off"></label>

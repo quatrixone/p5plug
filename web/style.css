@@ -61,3 +61,6 @@ main { min-width: 0; }
 #accountDetails { padding-top: 18px; border-top: 1px solid var(--line); }
 #accountDetails .console-actions { margin-top: 10px; }
 #accountDetails .form-grid label { grid-column: 1/-1; }
+
+#manualAccountForm { align-items: end; }
+#accountDetails #manualAccountForm label { grid-column: auto; }

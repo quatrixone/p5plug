@@ -209,7 +209,7 @@ async function ps5Action(body,file){
       $('ps5File').value='';
     }else{
       showPS5(await api('/api/ps5','POST',body));
-      notice.textContent=({save:'Adresa uložená.',pair:'PS5 spárovaná.',auto_pair:'PS5 spárovaná.',activate_pair:'Účet aktivovaný a PS5 spárovaná.',activate:'Účet na PS5 je aktivovaný.',get_pin:'PIN načítaný. Do 110 sekúnd vyber Spárovať získaným PIN-om.',pair_pin:'PS5 spárovaná.',forget:'Párovanie odstránené z hubu.',sony_link:'Účet Sony je prepojený.',sony_unlink:'Účet Sony bol odpojený.',wake:'Požiadavka na prebudenie odoslaná.',connect:'Ovládač pripojený.',stop:'Ovládač odpojený.',tap:'Tlačidlo odoslané.'})[body.action];
+      notice.textContent=({save:'Adresa uložená.',pair:'PS5 spárovaná.',auto_pair:'PS5 spárovaná.',activate_pair:'Účet aktivovaný a PS5 spárovaná.',activate:'Účet na PS5 je aktivovaný.',get_pin:'PIN načítaný. Do 110 sekúnd vyber Spárovať získaným PIN-om.',pair_pin:'PS5 spárovaná.',forget:'Párovanie odstránené z hubu.',sony_link:'Účet Sony je prepojený.',sony_unlink:'Účet Sony bol odpojený.',manual_link:'PSN ID je uložené.',manual_unlink:'Ručne zadané ID bolo odpojené.',wake:'Požiadavka na prebudenie odoslaná.',connect:'Ovládač pripojený.',stop:'Ovládač odpojený.',tap:'Tlačidlo odoslané.'})[body.action];
     }
     return true;
   }catch(e){
@@ -220,7 +220,7 @@ async function ps5Action(body,file){
 }
 $('ps5Settings').onsubmit=e=>{
   e.preventDefault();
-  if((ps5Status.paired||ps5Status.sony_linked)&&ps5Status.ip!==$('ps5Ip').value&&!confirm('Zmena IP odstráni uložené párovanie a prepojenie účtu. Pokračovať?'))return;
+  if((ps5Status.paired||ps5Status.sony_linked||ps5Status.manual_linked)&&ps5Status.ip!==$('ps5Ip').value&&!confirm('Zmena IP odstráni uložené párovanie a prepojenie účtu. Pokračovať?'))return;
   ps5Action({action:'save',ip:$('ps5Ip').value});
 };
 let offlineAccount=false,automaticPair=true;
@@ -235,22 +235,24 @@ function renderPairing(){
   }
   $('autoPair').hidden=!automatic;
   $('ps5Pair').hidden=automatic||offlineAccount;
-  $('sonyForget').hidden=!status.sony_linked;
-  $('ps5Account').placeholder=status.sony_linked?'Použije sa prepojený účet Sony':'Číslo alebo Base64';
-  if(!$('sonyStatus').dataset.error&&$('sonyForm').hidden)$('sonyStatus').textContent=status.sony_linked?'Účet Sony je prepojený.':'Prihlás sa cez Sony alebo zadaj ID účtu ručne.';
+  $('sonyForget').hidden=!status.sony_linked&&!status.manual_linked;
+  if($('sonyForm').hidden&&$('manualAccountForm').hidden){
+    $('sonyStatus').textContent=status.sony_linked?'Účet prepojený cez Sony.':
+      status.manual_linked?'Účet prepojený ručne cez PSN ID.':'Prihlás sa cez Sony alebo zadaj ID účtu ručne.';
+  }
   $('pairNow').textContent=offlineAccount?'Aktivovať a spárovať jedným kliknutím':status.paired?'Znova spárovať jedným kliknutím':'Spárovať jedným kliknutím';
   $('pairNow').disabled=!allowed||!status.pin_elf||(offlineAccount&&!status.activate_elf);
   $('activateAccount').disabled=!allowed||!status.activate_elf;
   $('getPin').disabled=!allowed||!status.pin_elf;
   $('pairPin').disabled=!allowed||!status.pin_ready;
-  $('ps5Pair').querySelector('button').disabled=!allowed;
+  $('ps5Pair').querySelector('button').disabled=!allowed||!(status.manual_linked||status.sony_linked);
   $('forgetPair').hidden=!status.paired;
   $('forgetPair').disabled=status.connected;
   $('pairInfo').textContent=status.connected?'Pred párovaním odpoj ovládač.':
     !automatic&&offlineAccount?'Pre offline aktiváciu vyber automatické párovanie.':
-    !automatic?'Na PS5 otvor Nastavenia → Systém → Remote Play → Spárovať zariadenie. Zadaj ID účtu PSN a kód z obrazovky.':
+    !automatic?'Na PS5 otvor Nastavenia → Systém → Remote Play → Spárovať zariadenie. Prepoj účet PSN a zadaj kód z obrazovky.':
     !status.pin_elf?'Na hube chýba rp-get-pin.elf. Použi ručné párovanie.':
-    offlineAccount?'Zapni ELF loader a FTP. Existujúci účet zostane zachovaný. Ak účet nemá ID, zadaj ho nižšie.':
+    offlineAccount?'Zapni ELF loader a FTP. Existujúci účet zostane zachovaný. Ak účet nemá ID, prepoj ho nižšie.':
     'Zapni PS5 a ELF loader na porte 9021. p5plug načíta účet a PIN z konzoly.';
 }
 async function prepareSonyLogin(){
@@ -260,15 +262,18 @@ async function prepareSonyLogin(){
     if(url.origin!=='https://auth.api.sonyentertainmentnetwork.com')throw new Error('Neplatná adresa Sony.');
     $('sonyLogin').href=url.href;
   }catch(e){
-    $('sonyStatus').dataset.error='1';
-    $('sonyStatus').textContent=e.message;
+    $('sonyLogin').title=e.message;
+    $('sonyLogin').setAttribute('aria-disabled','true');
   }
 }
 $('sonyLogin').onclick=event=>{
   if(!$('sonyLogin').hasAttribute('href')||$('ps5Controls').disabled){
     event.preventDefault();
+    if($('sonyLogin').title)$('ps5Notice').textContent=$('sonyLogin').title;
     return;
   }
+  $('manualAccountForm').hidden=true;
+  $('manualAccount').setAttribute('aria-expanded','false');
   $('sonyForm').hidden=false;
   $('sonyStatus').textContent='Po prihlásení skopíruj celú adresu stránky redirect z prehliadača a vlož ju sem.';
 };
@@ -284,13 +289,32 @@ $('sonyForm').onsubmit=async event=>{
     $('sonyStatus').textContent=$('ps5Notice').textContent;
   }
 };
-$('sonyForget').onclick=()=>ps5Action({action:'sony_unlink'});
+$('manualAccount').onclick=()=>{
+  $('sonyForm').hidden=true;
+  $('sonyUrl').value='';
+  $('manualAccountForm').hidden=false;
+  $('manualAccount').setAttribute('aria-expanded','true');
+  $('sonyStatus').textContent='Zadaj číselné ID účtu PSN alebo jeho 8-bajtový formát Base64.';
+  $('ps5Account').focus();
+};
+$('manualAccountForm').onsubmit=async event=>{
+  event.preventDefault();
+  if(await ps5Action({action:'manual_link',account:$('ps5Account').value.trim()})){
+    $('ps5Account').value='';
+    $('manualAccountForm').hidden=true;
+    $('manualAccount').setAttribute('aria-expanded','false');
+    renderPairing();
+  }else{
+    $('sonyStatus').textContent=$('ps5Notice').textContent;
+  }
+};
+$('sonyForget').onclick=()=>ps5Action({action:ps5Status.manual_linked?'manual_unlink':'sony_unlink'});
 $('activated').onclick=()=>{offlineAccount=false;renderPairing();};
 $('offline').onclick=()=>{offlineAccount=true;renderPairing();};
 $('automatic').onclick=()=>{automaticPair=true;renderPairing();};
 $('manual').onclick=()=>{automaticPair=false;renderPairing();};
 function activatePair(action){
-  if(confirm('Aktivovať účet aktuálneho používateľa na PS5?'))ps5Action({action,account:$('ps5Account').value.trim()});
+  if(confirm('Aktivovať účet aktuálneho používateľa na PS5?'))ps5Action({action});
 }
 $('pairNow').onclick=()=>offlineAccount?activatePair('activate_pair'):ps5Action({action:'auto_pair'});
 $('activateAccount').onclick=()=>activatePair('activate');
@@ -299,7 +323,7 @@ $('pairPin').onclick=()=>ps5Action({action:'pair_pin'});
 $('forgetPair').onclick=()=>{if(confirm('Odstrániť párovanie z p5plug?'))ps5Action({action:'forget'});};
 $('ps5Pair').onsubmit=e=>{
   e.preventDefault();
-  ps5Action({action:'pair',account:$('ps5Account').value.trim(),pin:$('ps5Pin').value.replace(/\s/g,'')});
+  ps5Action({action:'pair',pin:$('ps5Pin').value.replace(/\s/g,'')});
   $('ps5Pin').value='';
 };
 $('ps5Payload').onsubmit=e=>{

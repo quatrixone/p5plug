@@ -98,3 +98,32 @@ class PS5Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sony.exchange(url)
         opener.assert_not_called()
+
+    @patch("app.ps5.os.access", return_value=True)
+    @patch("app.ps5.subprocess.run")
+    def test_manual_link_without_pin_and_pair_later(self, run, access):
+        status = self.ps5.action({"action": "manual_link", "account": "42"})
+        self.assertTrue(status["manual_linked"])
+        self.assertFalse(status["sony_linked"])
+        self.assertFalse(status["paired"])
+        self.assertNotIn("manual_id", status)
+        run.assert_not_called()
+        restored = PS5(self.path)
+        run.return_value.returncode = 0
+        run.return_value.stdout = json.dumps({
+            "ok": True, "regist_key": b"12345678".hex(), "rp_key": "ab" * 16
+        }).encode()
+        restored.action({"action": "pair", "pin": "01234567"})
+        self.assertEqual(run.call_args.kwargs["env"]["P5RP_ACCOUNT_ID"], self.ps5.account_id("42"))
+        self.assertTrue(restored.status()["manual_linked"])
+        status = restored.action({"action": "manual_unlink"})
+        self.assertTrue(status["paired"])
+        self.assertFalse(status["manual_linked"])
+
+    def test_invalid_manual_id_preserves_existing_account(self):
+        self.ps5.action({"action": "manual_link", "account": "AAECAwQFBgc="})
+        for bad in ("0", "not-an-id", "18446744073709551616"):
+            with self.assertRaises(ValueError):
+                self.ps5.action({"action": "manual_link", "account": bad})
+        self.assertEqual(self.ps5.profile["manual_id"], "AAECAwQFBgc=")
+        self.assertFalse(self.ps5.action({"action": "save", "ip": "10.0.0.128"})["manual_linked"])
