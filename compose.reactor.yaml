@@ -25,6 +25,7 @@ services:
       P5_WAKER_URL: "${P5_WAKER_URL:-}"
       P5_WAKER_USER: "${P5_WAKER_USER:-}"
       P5_WAKER_PASSWORD: "${P5_WAKER_PASSWORD:-}"
+      P5_MATTER_URL: "${P5_MATTER_URL:-}"
       P5_CONSOLE_KIND: "${P5_CONSOLE_KIND:-PS5}"
     volumes:
       - hub-data:/data

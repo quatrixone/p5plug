@@ -1,0 +1,8 @@
+# Optional BLE commissioning (requires a powered BlueZ adapter on the Linux host).
+services:
+  matter:
+    environment:
+      NOBLE_BINDINGS: dbus
+      BLUETOOTH_ADAPTER: "${P5_MATTER_BLUETOOTH_ADAPTER:-0}"
+    volumes:
+      - /run/dbus:/run/dbus:ro

@@ -68,6 +68,7 @@
         <label class="field" data-for="shelly1 shelly2 tasmota tuya">Kanál / DPS<input name="channel" type="number" min="0" max="255" required></label>
         <label class="field" data-for="tuya">Verzia protokolu<select name="version"><option>3.1</option><option>3.2</option><option selected>3.3</option><option>3.4</option><option>3.5</option></select></label>
         <label class="wide field" data-for="tuya home_assistant homey bridge">ID zariadenia / entita<input name="device_id" maxlength="128" required placeholder="switch.zasuvka"></label>
+        <div class="wide field" data-for="matter"><label>Spárovaná Matter zásuvka<select id="matterOutlet" name="matter_outlet" required></select></label><div class="actions"><button type="button" class="button secondary" id="matterReload">Načítať zásuvky</button><button type="button" class="button secondary" id="matterPair">Spárovať Matter</button></div><p class="help" id="matterListStatus" role="status"></p></div>
         <label class="wide field" data-for="tuya">Local Key<input name="local_key" type="password" maxlength="16" minlength="16" autocomplete="off" required></label>
         <label class="field" data-for="shelly1 shelly2 tasmota">Používateľ (voliteľné)<input name="username" maxlength="64" autocomplete="off"></label>
         <label class="field" data-for="shelly1 shelly2 tasmota">Heslo (voliteľné)<input name="password" type="password" maxlength="128" autocomplete="off"></label>
@@ -75,6 +76,19 @@
       </div>
       <p class="error" id="formError" role="alert" hidden></p>
       <div class="dialog-actions"><button class="button secondary" id="cancel" type="button">Zrušiť</button><button class="button primary" id="save" type="submit">Pridať zásuvku</button></div>
+    </form>
+  </dialog>
+  <dialog id="matterDialog">
+    <form id="matterForm">
+      <div class="dialog-head"><div><h2>Spárovať Matter zásuvku</h2><p class="help">V Google Home otvor nastavenia Matter zariadenia a vytvor nový párovací kód.</p></div><button type="button" class="icon-button" id="matterClose" aria-label="Zavrieť">×</button></div>
+      <div class="form-grid">
+        <label class="wide">Matter pairing code<input name="code" required maxlength="253" placeholder="MT:… / 11- alebo 21-miestny kód" autocomplete="off"></label>
+        <label class="wide"><span>Spôsob párovania</span><select name="network_only" id="matterMode"><option value="true">Už pripojené k sieti (Multi-Admin)</option><option value="false">Nové Wi-Fi zariadenie (BLE)</option></select></label>
+        <label class="wide" id="matterWifi" hidden>Wi-Fi SSID<input name="ssid" maxlength="32" autocomplete="off" disabled></label>
+        <label class="wide" id="matterPassword" hidden>Wi-Fi heslo<input name="password" maxlength="64" type="password" autocomplete="off" disabled></label>
+      </div>
+      <p class="help" id="matterPairStatus" role="status"></p>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="matterCancel">Zrušiť</button><button type="submit" class="button primary" id="matterSubmit">Spárovať</button></div>
     </form>
   </dialog>
   <template id="cardTemplate"><article class="device-card"><div class="device-top"><div class="plug-icon" aria-hidden="true"></div><span class="status"></span></div><h3 class="name"></h3><p class="room"></p><div class="detail"><span class="provider"></span><span class="power"></span></div><div class="device-bottom"><div><small>Napájanie</small><strong class="powerText"></strong></div><button class="toggle" role="switch" aria-checked="false" aria-label="Zmeniť stav zásuvky"><span></span></button></div><div class="card-footer"><button class="text-button check" type="button">Overiť stav</button><button class="text-button copy-id" type="button">ID</button><button class="text-button remove" type="button">Odstrániť</button></div><p class="device-error" hidden></p></article></template>

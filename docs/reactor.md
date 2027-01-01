@@ -1,41 +1,41 @@
 # PlayStation: PS Reactor Core + p5plug
 
-**PS Reactor Core je hlavný engine pre PlayStation.** p5plug je ľahká ovládacia vrstva a dopĺňa ho o lokálne smart zásuvky. Neimplementuje vlastný Remote Play protokol.
+**PS Reactor Core is the main PlayStation engine.** p5plug is a lightweight control layer that adds local smart plug management. It does not implement its own Remote Play protocol.
 
-- Oficiálny upstream: https://gitlab.com/psreactor/core
-- Reactor je licencovaný pod GNU AGPLv3; jeho kód nie je skopírovaný do p5plug.
-- Docker build načíta zdroj priamo z upstream repozitára vrátane submodulov, na pripnutom commite `b3eab2cccdebd63b6d398df4ecbf61c07d66f0f1`. Obraz obsahuje upstream licenciu a informácie o zdrojovej verzii. Pri redistribúcii Reactor dodrž jeho licenciu vrátane povinností týkajúcich sa zdrojového kódu a oznámení.
-- Párovanie Remote Play, inštalácia a schvaľovanie pluginov, makrá a podrobná konfigurácia sa vykonávajú v pôvodnom webovom rozhraní Reactor. p5plug poskytuje prehľad a vybrané akcie jeho autentifikovaného API. Staršie vydania nemusia mať toto API; použi uvedený commit alebo kompatibilnú novšiu verziu.
+- Official upstream: https://gitlab.com/psreactor/core
+- Reactor is licensed under GNU AGPLv3; its source is not copied into p5plug.
+- The Docker build obtains upstream source and submodules directly from commit `b3eab2cccdebd63b6d398df4ecbf61c07d66f0f1`. The image includes upstream licensing and source-version information. When redistributing Reactor, comply with its license, including source-code and notice requirements.
+- Remote Play pairing, plugin installation and approval, macros and advanced configuration take place in the original Reactor web UI. p5plug displays status and offers selected actions from the authenticated Reactor API. Earlier releases may not expose this API; use the pinned commit or a compatible later version.
 
-## Architektúra
+## Architecture
 
 ```text
-Mobil / PC
+Phone / PC
     |
     v
 p5plug web + REST (Linux / Docker, 8080)
     |                               |
     | Reactor API (8091)            +--> Tuya / Shelly / Tasmota / HA / Homey
-    v
+    v                               +--> local Matter.js controller (optional)
 PS Reactor Core (Rust, ARM64/AMD64)
-    | Remote Play                       (voliteľné)
-    +-----------------> PlayStation <--- BT waker (klasický ESP32)
-    |
-ESP32 p5plug = samostatný plug hub + vzdialený klient Linux p5plug
+    | Remote Play                       (optional)
+    +-----------------> PlayStation <--- BT waker (classic ESP32)
+
+ESP32 p5plug = standalone plug hub + remote Linux p5plug client
 ```
 
-| Platforma | Reactor engine | Zásuvky a web |
+| Platform | Reactor engine | Plugs and web |
 |---|---|---|
-| Raspberry Pi Zero 2 W / Raspberry Pi 3/4/5, 64-bit OS | ARM64 | Áno |
-| Docker Linux ARM64 / AMD64 | Áno, samostatný kontajner | Áno |
-| ESP32 / S3 / C3 / C6 (p5plug firmware) | Nie, prístup cez Linux gateway | Áno |
-| Klasický ESP32 s Bluetooth Classic | Samostatný upstream BT waker; nie celý Reactor | Iný firmware než p5plug |
+| Raspberry Pi Zero 2 W / Raspberry Pi 3/4/5, 64-bit OS | ARM64 | Yes |
+| Docker Linux ARM64 / AMD64 | Yes, separate container | Yes |
+| ESP32 / S3 / C3 / C6 (p5plug firmware) | No, use Linux gateway | Yes |
+| Classic ESP32 with Bluetooth Classic | Separate upstream BT waker; not the entire Reactor engine | Different firmware from p5plug |
 
-Použi 64-bit OS na Pi. Pi Zero 2 W má len 512 MB RAM; odporúčame zostaviť Reactor image na výkonnejšom ARM64 stroji alebo použiť kompatibilnú predkompilovanú upstream verziu. Reálna pamäťová náročnosť a stabilita na Zero 2 W neboli overené.
+Use a 64-bit OS on Raspberry Pi. The Zero 2 W has 512 MB RAM; build the Reactor image on a more powerful ARM64 machine or use a compatible prebuilt upstream release. Memory consumption and stability on the Zero 2 W have not been verified.
 
 ## 1. Docker (Linux)
 
-Tento stack používa host networking kvôli LAN discovery a komunikácii s PlayStation. Všetky služby musia byť v dôveryhodnej sieti, firewallom obmedz porty na LAN/VPN.
+This stack uses host networking for LAN discovery and PlayStation communication. Keep the services on a trusted network and restrict their ports to the LAN/VPN using a firewall.
 
 ```sh
 git clone https://github.com/quatrixone/p5plug.git
@@ -45,7 +45,7 @@ chmod 600 .env
 nano .env
 ```
 
-V lokálnom `.env` nastav vlastné heslá a LAN adresu hostiteľa (príklad, nevkladaj reálne heslá do repozitára):
+Set your own passwords and host LAN address in the local `.env` file (example placeholders only; never commit real passwords):
 
 ```dotenv
 PANDA_PASSWORD=CHANGE_TO_YOUR_LONG_RANDOM_HUB_PASSWORD
@@ -60,23 +60,24 @@ docker compose -f compose.reactor.yaml build
 docker compose -f compose.reactor.yaml run --rm --no-deps reactor setup
 ```
 
-Pri interaktívnom setup Reactor nastav párovanie a webové rozhranie na port 8091 (pre LAN rozhranie napr. `0.0.0.0:8091`; ak nepotrebuješ priamy prístup z LAN, použi loopback). Heslo pre web Reactor musí byť zhodné s `P5_REACTOR_PASSWORD`. Konfiguráciu Reactor, kľúče a párovanie zachováva samostatný Docker volume. Ďalšie kroky párovania sú v [upstream návode](https://gitlab.com/psreactor/core/-/blob/main/SETUP.md).
+During interactive Reactor setup, configure pairing and the web interface on port 8091 (e.g. `0.0.0.0:8091` for direct LAN access; use loopback if LAN access is unnecessary). The Reactor web password must match `P5_REACTOR_PASSWORD`. A separate Docker volume retains Reactor configuration, keys and pairing. See the [upstream setup guide](https://gitlab.com/psreactor/core/-/blob/main/SETUP.md) for additional pairing steps.
 
 ```sh
 docker compose -f compose.reactor.yaml up -d
 docker compose -f compose.reactor.yaml logs -f
 ```
 
-- p5plug: `http://IP_HOSTA:8080`, admin + PANDA_PASSWORD.
-- Reactor: `http://IP_HOSTA:8091`, reactor + P5_REACTOR_PASSWORD.
-- V Reactor UI nastav požadované pluginy, makrá a automatický pass.
-- V p5plug sleduj Reactor, vykonaj wake/rest/restart/auto pass a ovládaj zásuvky samostatne.
+- p5plug: `http://HOST_IP:8080`, admin + PANDA_PASSWORD.
+- Reactor: `http://HOST_IP:8091`, reactor + P5_REACTOR_PASSWORD.
+- Configure desired plugins, macros and automatic pass in the Reactor UI.
+- Use p5plug to monitor Reactor, request wake/rest/restart/automatic pass and control plugs separately.
+- For optional native Matter support, see the [Matter overlay](matter.md).
 
-Compose build je pripravený podľa upstream zdrojov, ale v tomto pracovnom prostredí nebol vykonaný (Docker nie je dostupný). Pred nasadením ho otestuj. Ak už používaš bežný `compose.yaml`, najskôr zastav tento pôvodný stack, aby dva servery nepoužívali rovnaký port/volume. **Nevymazávaj volume s existujúcimi nastaveniami.**
+The Compose build follows the upstream source layout but has not been built in the test environment (Docker was unavailable). Verify it before deployment. If the standard `compose.yaml` stack is already running, stop it before starting this stack to avoid shared port or volume conflicts. **Do not delete the volume containing existing settings.**
 
-## 2. Raspberry Pi / Linux bez Dockeru
+## 2. Raspberry Pi / Linux without Docker
 
-Nainštaluj a spusti kompatibilný Reactor podľa [upstream dokumentácie](https://gitlab.com/psreactor/core). Dokonči `reactor setup` a `reactor run` v samostatnej službe/termináli. Nastav lokálny p5plug podľa README a pridaj premenné do prostredia:
+Install and start a compatible Reactor version following the [upstream documentation](https://gitlab.com/psreactor/core). Complete `reactor setup` and run `reactor run` in a separate service or terminal. Install the local p5plug hub following the README and set the environment variables:
 
 ```sh
 export P5_REACTOR_URL=http://127.0.0.1:8091
@@ -86,24 +87,24 @@ export P5_REACTOR_PASSWORD
 .venv/bin/python -m app.hub
 ```
 
-Ak Reactor beží na inom stroji, nastav jeho internú adresu. Pri Docker/Portainer konfigurácii použij rovnako premenné; bežný compose stack umožňuje pripojenie k už existujúcemu Reactor serveru, samostatný `compose.reactor.yaml` oba servery zostavuje.
+If Reactor runs on another machine, set its internal address. Use the same environment variables for Docker/Portainer. The standard Compose stack can connect to an existing Reactor server; `compose.reactor.yaml` builds both services.
 
-## 3. ESP32 – ovládací klient p5plug
+## 3. ESP32 — p5plug control client
 
-Rust Reactor engine sa na ESP32 nespúšťa. ESP32 firmware má vlastný web a zásuvky a môže presmerovať konzolové požiadavky cez p5plug na Raspberry Pi/PC. V `firmware/PlugHub/secrets.h` nastav:
+The Rust Reactor engine does not run on ESP32. The ESP32 firmware has its own web interface and plug providers and can forward console requests through p5plug on Raspberry Pi or a PC. Configure `firmware/PlugHub/secrets.h`:
 
 ```cpp
 #define PANDA_CONSOLE_GATEWAY "192.168.1.50:8080"
-#define PANDA_CONSOLE_TOKEN "HESLO_LINUX_P5PLUG"
+#define PANDA_CONSOLE_TOKEN "LINUX_P5PLUG_HUB_PASSWORD"
 ```
 
-Následne vytvor firmware podľa README. Ak gateway nenastavíš, zásuvky fungujú samostatne. Prepojenie je obmedzené na známe cesty API, autorizované heslom hubu. Nikdy nezverejňuj `secrets.h`.
+Build the firmware as described in the README. If the gateway is not configured, plugs work independently. Communication is limited to known API routes and authenticated by the hub password. Never publish `secrets.h`.
 
-## 4. Bluetooth wake z úplného vypnutia
+## 4. Bluetooth wake from full shutdown
 
-Remote Play wake spravidla vyžaduje režim odpočinku a povolené prebúdzanie zo siete. Ak potrebuješ zapnutie z úplného vypnutia, môžeš použiť [oficiálny Reactor BT waker](https://gitlab.com/psreactor/core/-/tree/main/bt-waker), samostatný ESPHome firmware pre **klasický ESP32 s Bluetooth Classic** (napr. ESP-WROOM-32). S3/C3/C6 Bluetooth Classic nepodporujú. Neflashuj BT waker cez pôvodný firmware p5plug, ak chceš zachovať oba: použi samostatnú dosku. Waker páruj a nakonfiguruj podľa upstream postupu (vrátane MAC adries konzoly a ovládača).
+Remote Play wake generally requires rest mode and network wake enabled. To turn on a fully shut-down console, use the [official Reactor BT waker](https://gitlab.com/psreactor/core/-/tree/main/bt-waker), separate ESPHome firmware for a **classic ESP32 with Bluetooth Classic** (e.g. ESP-WROOM-32). S3/C3/C6 do not support Bluetooth Classic. Use a separate board from the p5plug firmware if you need both. Pair and configure the waker following the upstream instructions, including the console and controller MAC addresses.
 
-Zapni autentifikáciu HTTP Digest na wakeri a na Linuxe/Dockeri nastav:
+Enable HTTP Digest authentication on the waker and configure the Linux/Docker hub:
 
 ```dotenv
 P5_WAKER_URL=http://192.168.1.60
@@ -112,21 +113,21 @@ P5_WAKER_PASSWORD=YOUR_WAKER_PASSWORD
 P5_CONSOLE_KIND=PS5
 ```
 
-Tlačidlo „Zapnúť cez Bluetooth“ sa zobrazí po nastavení. Prijatie HTTP požiadavky neznamená potvrdenie, že konzola je už zapnutá.
+The Bluetooth power-on button appears after configuration. An accepted HTTP request does not confirm that the console has already powered on.
 
-## 5. REST API p5plug
+## 5. p5plug REST API
 
-Všetky cesty vyžadujú Basic admin alebo Bearer s heslom p5plug. POST vyžaduje `X-Panda-Request: 1` a `Content-Type: application/json`.
+All routes require HTTP Basic admin authentication or Bearer authentication with the p5plug password. POST requires `X-Panda-Request: 1` and `Content-Type: application/json`.
 
-| Metóda | Cesta | Funkcia |
+| Method | Path | Purpose |
 |---|---|---|
-| GET | /api/console | Stav Reactor, dostupnosť, auto pass, pluginy, posledný výsledok |
-| POST | /api/console/action | Požiadavka s JSON `{"action":"wake"}` |
+| GET | /api/console | Reactor status, availability, automatic pass, plugins and last result |
+| POST | /api/console/action | Request an action with JSON `{"action":"wake"}` |
 
-Povolené akcie: `wake`, `rest`, `restart`, `auto_on`, `auto_off`, `stop_pass`, `bt_wake`. HTTP 202 znamená prijatie požiadavky, nie dokončené zapnutie alebo reštart. Úplná pôvodná funkcionalita Reactor sa používa cez jeho vlastný web. Žiadne konzolové heslá sa nevracajú do webového klienta.
+Allowed actions: `wake`, `rest`, `restart`, `auto_on`, `auto_off`, `stop_pass`, `bt_wake`. HTTP 202 indicates that the request was accepted, not that power-on or restart has completed. Use the original Reactor web interface for its full feature set. Console passwords are never returned to the browser.
 
-**Bezpečné napájanie:** p5plug automaticky nevypína zásuvku PlayStation a nerobí hard power-cycle. Napájanie odpoj až po bezpečnom vypnutí konzoly; nie v režime odpočinku, pri updatoch ani pri práci s diskom. Oba weby používaj v chránenej lokálnej sieti/VPN, nie cez verejne prístupný HTTP port.
+**Safe power management:** p5plug does not automatically disconnect power to the PlayStation or perform hard power cycles. Disconnect power only after a safe shutdown, not during rest mode, updates or disk activity. Use both web interfaces on a protected LAN/VPN rather than exposing their HTTP ports publicly.
 
-## Stav overenia
+## Verification status
 
-Linux REST integrácia je overená automatizovanými testami s lokálnym simulovaným Reactor API. Nie je to test reálneho párovania, konzoly ani BT zariadenia. Docker build Reactor a kompilácia ESP32 firmware vyžadujú overenie na zodpovedajúcich platformách.
+Automated tests validate Linux REST integration against a simulated Reactor API. They do not prove physical console pairing, real console control or Bluetooth wake. The Reactor Docker image and ESP32 firmware must be built and verified on their respective platforms.

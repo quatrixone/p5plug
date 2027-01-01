@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const labels={demo:'Simulácia',shelly1:'Shelly Gen1',shelly2:'Shelly Gen2+',tasmota:'Tasmota',tuya:'Tuya / Smart Life',home_assistant:'Home Assistant',homey:'Homey Pro',bridge:'p5plug Hub'};
-const helps={demo:'Virtuálna zásuvka na testovanie bez hardvéru.',shelly1:'Staršie zariadenia Shelly, typicky kanál 0.',shelly2:'Shelly Plus / Pro / Gen3 a novšie s RPC, typicky kanál 0.',tasmota:'Zariadenie s Tasmota firmvérom, prvý kanál je 1.',tuya:'Lokálne Wi-Fi zariadenie. Potrebuješ IP, Local Key, Device ID, verziu protokolu a DPS (obvykle 1).',home_assistant:'IP:8123, dlhodobý prístupový token a entita switch.nazov.',homey:'Lokálne IP Homey Pro, ID zariadenia a API kľúč s oprávnením ovládania.',bridge:'IP:8080 druhého p5plug hubu, jeho heslo a interné ID zásuvky.'};
+const labels={demo:'Simulácia',shelly1:'Shelly Gen1',shelly2:'Shelly Gen2+',tasmota:'Tasmota',tuya:'Tuya / Smart Life',home_assistant:'Home Assistant',homey:'Homey Pro',bridge:'p5plug Hub',matter:'Matter'};
+const helps={demo:'Virtuálna zásuvka na testovanie bez hardvéru.',shelly1:'Staršie zariadenia Shelly, typicky kanál 0.',shelly2:'Shelly Plus / Pro / Gen3 a novšie s RPC, typicky kanál 0.',tasmota:'Zariadenie s Tasmota firmvérom, prvý kanál je 1.',tuya:'Lokálne Wi-Fi zariadenie. Potrebuješ IP, Local Key, Device ID, verziu protokolu a DPS (obvykle 1).',home_assistant:'IP:8123, dlhodobý prístupový token a entita switch.nazov.',homey:'Lokálne IP Homey Pro, ID zariadenia a API kľúč s oprávnením ovládania.',bridge:'IP:8080 druhého p5plug hubu, jeho heslo a interné ID zásuvky.',matter:'Lokálny Matter kontrolér. Zásuvku najskôr spáruj (nový kód Multi-Admin z Google Home alebo BLE).'};
 let devices=[], states=new Map(), busy=new Set(), refreshing=false, supported=[], platform='';
 async function api(path,method='GET',body){
   const init={method,headers:{'X-Panda-Request':'1'},cache:'no-store'};
@@ -64,9 +64,10 @@ async function remove(d){
 }
 function syncFields(){
   const p=$('provider').value;$('providerHelp').textContent=helps[p]||'';
-  document.querySelectorAll('.field').forEach(label=>{const show=label.dataset.for.split(' ').includes(p);label.hidden=!show;for(const input of label.querySelectorAll('input,select'))input.disabled=!show;});
+  document.querySelectorAll('.field').forEach(label=>{const show=label.dataset.for.split(' ').includes(p);label.hidden=!show;for(const input of label.querySelectorAll('input,select,button'))input.disabled=!show;});
   const ch=$('deviceForm').elements.channel;ch.value=['tasmota','tuya'].includes(p)?1:0;ch.min=ch.value;ch.max=p==='tuya'?255:31;
   const id=$('deviceForm').elements.device_id;id.placeholder=p==='home_assistant'?'switch.zasuvka':p==='bridge'?'Interné ID z druhého hubu':'Device ID';
+  if(p==='matter')loadMatterOutlets();
   const version=$('deviceForm').elements.version;for(const opt of version.options)opt.disabled=platform.includes('ESP32')&&p==='tuya'&&!['3.4','3.5'].includes(opt.value);if(version.selectedOptions[0]?.disabled)version.value='3.4';
 }
 function openDialog(){$('deviceForm').reset();$('formError').hidden=true;syncFields();$('dialog').showModal();}
@@ -74,9 +75,43 @@ $('provider').addEventListener('change',syncFields);$('add').onclick=$('emptyAdd
 $('close').onclick=$('cancel').onclick=()=>$('dialog').close();
 $('filter').onchange=render;$('refresh').onclick=()=>{refreshConsole();refresh();};
 $('deviceForm').addEventListener('submit',async e=>{
-  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.channel!==undefined)d.channel=Number(d.channel);$('save').disabled=true;$('formError').hidden=true;
+  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.channel!==undefined)d.channel=Number(d.channel);if(d.provider==='matter'){const [node,ep]=(d.matter_outlet||'').split('/');d.node_id=node;d.endpoint_id=Number(ep);delete d.matter_outlet;}$('save').disabled=true;$('formError').hidden=true;
   try{const item=await api('/api/devices','POST',d);$('dialog').close();devices.push(item);render();await check(item,true);}
   catch(err){$('formError').textContent=err.message;$('formError').hidden=false;}finally{$('save').disabled=false;}
+});
+let pairing=false;
+async function loadMatterOutlets(){
+  const select=$('matterOutlet'),status=$('matterListStatus');
+  select.replaceChildren();select.disabled=true;status.textContent='Načítavam Matter zásuvky…';
+  try{
+    const result=await api('/api/matter/outlets');
+    for(const device of result.outlets||[]){
+      const option=document.createElement('option');option.value=device.node_id+'/'+device.endpoint_id;option.textContent=device.name+' ('+option.value+(device.available?'':', offline')+')';select.append(option);
+    }
+    status.textContent=select.options.length?'':'Bez zásuviek. Použi párovanie Matter.';
+  }catch(e){status.textContent=e.message;}
+  finally{select.disabled=$('provider').value!=='matter';}
+}
+$('matterReload').onclick=loadMatterOutlets;
+$('matterPair').onclick=()=>{
+  if(pairing)return;
+  $('matterForm').reset();$('matterPairStatus').textContent='';$('matterMode').onchange();$('dialog').close();$('matterDialog').showModal();
+};
+$('matterMode').onchange=()=>{
+  const ble=$('matterMode').value==='false';
+  for(const id of ['matterWifi','matterPassword']){const el=$(id);el.hidden=!ble;el.querySelector('input').disabled=!ble;}
+};
+function closeMatter(){if(pairing)return;$('matterDialog').close();$('dialog').showModal();loadMatterOutlets();}
+$('matterClose').onclick=$('matterCancel').onclick=closeMatter;
+$('matterDialog').addEventListener('cancel',e=>{e.preventDefault();closeMatter();});
+$('matterForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(pairing)return;
+  const data=Object.fromEntries(new FormData(e.target));data.network_only=data.network_only==='true';pairing=true;
+  $('matterSubmit').disabled=$('matterCancel').disabled=$('matterClose').disabled=true;
+  $('matterPairStatus').textContent='Párujem zariadenie. Môže to trvať niekoľko minút.';
+  try{const result=await api('/api/matter/commission','POST',data);$('matterPairStatus').textContent='Spárované zariadenie '+result.node_id+'. Zavri okno a vyber zásuvku.';$('matterForm').reset();$('matterMode').onchange();}
+  catch(err){$('matterPairStatus').textContent=err.message;}
+  finally{pairing=false;$('matterSubmit').disabled=$('matterCancel').disabled=$('matterClose').disabled=false;}
 });
 let consoleStatus=null, consoleLoading=false, consoleBusy=false;
 const consoleButtons=[...document.querySelectorAll('[data-action]')];

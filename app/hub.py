@@ -14,13 +14,14 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from app.reactor import ReactorClient, ReactorError
+from app.matter import MatterClient, MatterError, node_id, endpoint_id
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
-PROVIDERS = ["demo", "shelly1", "shelly2", "tasmota", "tuya", "home_assistant", "homey", "bridge"]
+PROVIDERS = ["demo", "shelly1", "shelly2", "tasmota", "tuya", "home_assistant", "homey", "bridge", "matter"]
 LABELS = {"demo":"Simulácia","shelly1":"Shelly Gen1","shelly2":"Shelly Gen2+",
           "tasmota":"Tasmota","tuya":"Tuya / Smart Life","home_assistant":"Home Assistant",
-          "homey":"Homey Pro","bridge":"p5plug Hub"}
+          "homey":"Homey Pro","bridge":"p5plug Hub","matter":"Matter"}
 LOG = logging.getLogger("hub")
 MAX_DEVICES = 100
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
@@ -44,6 +45,8 @@ def normalize(data):
          "name":string(data,"name",64,True).strip(), "room":string(data,"room",64).strip()}
     if provider == "demo":
         return {**d,"demo_on":False}
+    if provider == "matter":
+        return {**d,"node_id":str(node_id(data.get("node_id"))),"endpoint_id":endpoint_id(data.get("endpoint_id"))}
     host = string(data, "host", 64, True)
     # Only an explicit LAN IPv4 address and an optional port; no redirects/URLs.
     m = re.fullmatch(r"(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?", host)
@@ -101,7 +104,7 @@ class Store:
             os.fsync(f.fileno())
         os.replace(tmp,self.path)
     def public(self,d):
-        return {k:d[k] for k in ("id","name","room","provider","host","channel") if k in d}
+        return {k:d[k] for k in ("id","name","room","provider","host","channel","node_id","endpoint_id") if k in d}
     def list(self):
         with self.lock:
             return [self.public(d) for d in self.devices.values()]
@@ -183,10 +186,12 @@ def tuya_device(d):
     dev.set_socketRetryLimit(1)
     return dev
 
-def control(d, desired=None):
+def control(d, desired=None, matter=None):
     """Send only an explicit desired state; read it back before reporting success."""
     p=d["provider"]
     ch=d.get("channel",0)
+    if p == "matter":
+        return state((matter or MatterClient()).power(d["node_id"],d["endpoint_id"],desired))
     if p == "shelly2":
         base=f"/rpc/Switch.GetStatus?id={ch}"
         if desired is not None:
@@ -241,10 +246,12 @@ def control(d, desired=None):
 
 class HubServer(ThreadingHTTPServer):
     daemon_threads=True
-    def __init__(self,address,store,password,reactor=None):
+    def __init__(self,address,store,password,reactor=None,matter=None):
         self.store=store
         self.password=password
         self.reactor=reactor if reactor is not None else ReactorClient()
+        self.matter=matter if matter is not None else MatterClient()
+        self.matter_lock=threading.Lock()
         self.device_locks=[threading.RLock() for _ in range(32)]
         super().__init__(address,Handler)
     def lock_for(self,i):
@@ -285,6 +292,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "GET" and self.headers.get("X-Panda-Request")!="1":
             self.reply(403,{"error":"Chýba X-Panda-Request."});return
         store=self.server.store
+        if path=="/api/matter/outlets" and self.command=="GET":
+            self.reply(200,{"enabled":self.server.matter.enabled,"outlets":self.server.matter.outlets() if self.server.matter.enabled else []});return
+        if path=="/api/matter/commission" and self.command=="POST":
+            data=self.body()
+            if not isinstance(data,dict):raise ValueError("Expected a JSON object.")
+            if not self.server.matter_lock.acquire(blocking=False):
+                self.reply(409,{"error":"Matter commissioning is already in progress."});return
+            try:
+                result=self.server.matter.commission(data.get("code"),data.get("network_only",True),data.get("ssid",""),data.get("password",""))
+                self.reply(201,result)
+            finally:self.server.matter_lock.release()
+            return
         if path=="/api/console" and self.command=="GET":
             self.reply(200,self.server.reactor.status());return
         if path=="/api/console/action" and self.command=="POST":
@@ -296,11 +315,16 @@ class Handler(BaseHTTPRequestHandler):
             if path in files:
                 name,mime=files[path];self.reply(200,(WEB/name).read_bytes(),mime);return
             if path=="/api/info":
-                self.reply(200,{"name":"p5plug","platform":"Linux / Docker","providers":PROVIDERS,"limit":MAX_DEVICES});return
+                self.reply(200,{"name":"p5plug","platform":"Linux / Docker","providers":[p for p in PROVIDERS if p!="matter" or self.server.matter.enabled],"limit":MAX_DEVICES});return
             if path=="/api/devices":
                 self.reply(200,store.list());return
         if path=="/api/devices" and self.command=="POST":
-            self.reply(201,store.add(self.body()));return
+            data=self.body()
+            if isinstance(data,dict) and data.get("provider")=="matter":
+                d=normalize(data)
+                if not any(o["node_id"]==d["node_id"] and o["endpoint_id"]==d["endpoint_id"] for o in self.server.matter.outlets()):
+                    raise ValueError("Select an already commissioned Matter outlet.")
+            self.reply(201,store.add(data));return
         m=re.fullmatch(r"/api/devices/([a-f0-9]{32})(/state)?",path)
         if m:
             i=m[1]
@@ -318,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
                         if desired is not None: store.demo_set(i,desired)
                         v=state(store.get(i)["demo_on"])
                     else:
-                        v=control(d,desired)
+                        v=control(d,desired,self.server.matter) if d["provider"]=="matter" else control(d,desired)
                     if desired is not None and v["on"] != desired:
                         self.reply(409,{"error":"Zásuvka nepotvrdila požadovaný stav.",**v});return
                     self.reply(200,v);return
@@ -328,6 +352,7 @@ class Handler(BaseHTTPRequestHandler):
         except KeyError: self.reply(404,{"error":"Zariadenie neexistuje."})
         except ValueError as exc: self.reply(400,{"error":str(exc)[:160]})
         except ReactorError as exc: self.reply(exc.status,{"error":str(exc)})
+        except MatterError as exc: self.reply(502,{"online":False,"on":None,"error":str(exc)})
         except DeviceError as exc: self.reply(502,{"online":False,"on":None,"error":str(exc)})
         except (BrokenPipeError,ConnectionResetError): pass
         except Exception:
@@ -342,7 +367,7 @@ def main():
         raise SystemExit("Nastav PANDA_PASSWORD (aspoň 12 tlačiteľných ASCII znakov bez medzier).")
     store=Store(Path(os.getenv("PANDA_DATA",str(ROOT/"data")))/"devices.json")
     address=(os.getenv("PANDA_BIND","0.0.0.0"),int(os.getenv("PANDA_PORT","8080")))
-    hub=HubServer(address,store,password,ReactorClient.from_env())
+    hub=HubServer(address,store,password,ReactorClient.from_env(),MatterClient.from_env())
     LOG.info("p5plug na porte %s",address[1])
     try: hub.serve_forever()
     except KeyboardInterrupt: pass

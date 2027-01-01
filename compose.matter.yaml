@@ -1,0 +1,19 @@
+# Use with compose.reactor.yaml (or by itself for a separately installed hub).
+# The unauthenticated controller API is never exposed on the LAN.
+services:
+  matter:
+    image: ghcr.io/matter-js/matterjs-server:stable
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    environment:
+      STORAGE_PATH: /data
+      LISTEN_ADDRESS: 127.0.0.1
+      PORT: "5580"
+      PRODUCTION_MODE: "true"
+    volumes:
+      - matter-data:/data
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  matter-data:
