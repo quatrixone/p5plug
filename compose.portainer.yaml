@@ -1,0 +1,15 @@
+services:
+  plug-hub:
+    image: p5plug:local
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PANDA_PASSWORD: "${PANDA_PASSWORD}"
+    volumes:
+      - hub-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  hub-data:

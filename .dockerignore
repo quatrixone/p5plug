@@ -1,0 +1,9 @@
+.env
+.git
+data
+firmware
+tests
+tools
+__pycache__
+*.zip
+.venv

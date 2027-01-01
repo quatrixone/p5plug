@@ -1,0 +1,343 @@
+"""p5plug — lightweight LAN API and static web app."""
+import base64
+import hmac
+import ipaddress
+import json
+import logging
+import os
+import re
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
+PROVIDERS = ["demo", "shelly1", "shelly2", "tasmota", "tuya", "home_assistant", "homey", "bridge"]
+LABELS = {"demo":"Simulácia","shelly1":"Shelly Gen1","shelly2":"Shelly Gen2+",
+          "tasmota":"Tasmota","tuya":"Tuya / Smart Life","home_assistant":"Home Assistant",
+          "homey":"Homey Pro","bridge":"p5plug Hub"}
+LOG = logging.getLogger("hub")
+MAX_DEVICES = 100
+SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
+
+class DeviceError(Exception):
+    pass
+
+def string(data, key, max_len=128, required=False):
+    v = data.get(key, "")
+    if not isinstance(v, str) or len(v) > max_len or (required and not v.strip()):
+        raise ValueError(f"Neplatné pole: {key}")
+    return v
+
+def normalize(data):
+    if not isinstance(data, dict):
+        raise ValueError("Očakávaný JSON objekt.")
+    provider = data.get("provider")
+    if provider not in PROVIDERS:
+        raise ValueError("Nepodporovaný konektor.")
+    d = {"id":uuid.uuid4().hex, "provider":provider,
+         "name":string(data,"name",64,True).strip(), "room":string(data,"room",64).strip()}
+    if provider == "demo":
+        return {**d,"demo_on":False}
+    host = string(data, "host", 64, True)
+    # Only an explicit LAN IPv4 address and an optional port; no redirects/URLs.
+    m = re.fullmatch(r"(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?", host)
+    if not m:
+        raise ValueError("Zadaj IPv4 adresu, prípadne :port (bez http://).")
+    ip = ipaddress.IPv4Address(m[1])
+    if not any(ip in ipaddress.IPv4Network(n) for n in
+               ["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","127.0.0.0/8"]):
+        raise ValueError("Povolené sú iba lokálne IPv4 adresy.")
+    if m[2] and not 1 <= int(m[2]) <= 65535:
+        raise ValueError("Neplatný port.")
+    if provider == "tuya" and m[2]:
+        raise ValueError("Tuya: zadaj IP bez portu.")
+    d["host"] = host
+    if provider in ("shelly1","shelly2","tasmota","tuya"):
+        default = 1 if provider in ("tasmota","tuya") else 0
+        channel = data.get("channel", default)
+        if type(channel) is not int or not (default <= channel <= (255 if provider=="tuya" else 31)):
+            raise ValueError("Neplatný kanál / DPS.")
+        d["channel"] = channel
+    if provider in ("shelly1","shelly2","tasmota"):
+        d["username"] = string(data,"username",64)
+        d["password"] = string(data,"password",128)
+    if provider in ("tuya","home_assistant","homey","bridge"):
+        device_id = string(data,"device_id",128,True)
+        if not SAFE_ID.fullmatch(device_id):
+            raise ValueError("Neplatné ID zariadenia.")
+        if provider == "home_assistant" and not device_id.startswith("switch."):
+            raise ValueError("Home Assistant: očakávam switch.nazov.")
+        d["device_id"] = device_id
+    if provider == "tuya":
+        version = string(data,"version",3,True)
+        if version not in ("3.1","3.2","3.3","3.4","3.5"):
+            raise ValueError("Nepodporovaná verzia Tuya.")
+        d["version"] = version
+        d["local_key"] = string(data,"local_key",16,True)
+        if len(d["local_key"].encode()) != 16:
+            raise ValueError("Tuya Local Key musí mať 16 bajtov.")
+    if provider in ("home_assistant","homey","bridge"):
+        d["token"] = string(data,"token",512,True)
+    return d
+
+class Store:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        self.lock = threading.RLock()
+        self.devices = json.loads(self.path.read_text()) if self.path.exists() else {}
+    def save(self):
+        tmp = self.path.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+        with os.fdopen(fd,"w") as f:
+            json.dump(self.devices,f,ensure_ascii=False,indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp,self.path)
+    def public(self,d):
+        return {k:d[k] for k in ("id","name","room","provider","host","channel") if k in d}
+    def list(self):
+        with self.lock:
+            return [self.public(d) for d in self.devices.values()]
+    def get(self,i):
+        with self.lock:
+            return self.devices[i].copy()
+    def add(self,data):
+        d = normalize(data)
+        with self.lock:
+            if len(self.devices) >= MAX_DEVICES:
+                raise ValueError("Dosiahnutý limit zariadení.")
+            self.devices[d["id"]] = d
+            try: self.save()
+            except Exception:
+                del self.devices[d["id"]]
+                raise
+            return self.public(d)
+    def remove(self,i):
+        with self.lock:
+            d = self.devices.pop(i)
+            try: self.save()
+            except Exception:
+                self.devices[i] = d
+                raise
+    def demo_set(self,i,on):
+        with self.lock:
+            old = self.devices[i]["demo_on"]
+            self.devices[i]["demo_on"] = on
+            try: self.save()
+            except Exception:
+                self.devices[i]["demo_on"] = old
+                raise
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):
+        return None
+
+def request(d, path, method="GET", body=None, auth=None):
+    url = "http://" + d["host"] + path
+    handlers = [NoRedirect(), urllib.request.ProxyHandler({})]
+    headers = {"Accept":"application/json"}
+    if auth in ("bearer","bridge"):
+        headers["Authorization"] = "Bearer " + d["token"]
+    if auth == "shelly" and d.get("username") and d.get("password"):
+        mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+        mgr.add_password(None,"http://" + d["host"],d["username"],d["password"])
+        handlers += [urllib.request.HTTPDigestAuthHandler(mgr),urllib.request.HTTPBasicAuthHandler(mgr)]
+    if body is not None:
+        headers["Content-Type"]="application/json"
+        body=json.dumps(body).encode()
+    if auth == "bridge":
+        headers["X-Panda-Request"]="1"
+    try:
+        req=urllib.request.Request(url,data=body,headers=headers,method=method)
+        with urllib.request.build_opener(*handlers).open(req,timeout=4) as resp:
+            raw=resp.read(131073)
+            if len(raw)>131072: raise DeviceError("Príliš veľká odpoveď.")
+            return json.loads(raw) if raw else {}
+    except (OSError,ValueError,urllib.error.URLError) as exc:
+        # Never include URL, key, token or upstream response in client errors.
+        if isinstance(exc,urllib.error.HTTPError):
+            raise DeviceError(f"Zariadenie vrátilo HTTP {exc.code}.") from None
+        raise DeviceError("Zariadenie je nedostupné alebo nevrátilo JSON.") from None
+
+def state(on, watts=None):
+    if type(on) is not bool:
+        raise DeviceError("Zariadenie nevrátilo stav ON/OFF.")
+    result={"online":True,"on":on}
+    if type(watts) in (float,int):
+        result["watts"]=watts
+    return result
+
+def tuya_device(d):
+    try:
+        import tinytuya
+    except ImportError:
+        raise DeviceError("Nainštaluj závislosť tinytuya.") from None
+    dev=tinytuya.OutletDevice(d["device_id"],d["host"],d["local_key"],version=float(d["version"]),connection_timeout=3)
+    dev.set_socketRetryLimit(1)
+    return dev
+
+def control(d, desired=None):
+    """Send only an explicit desired state; read it back before reporting success."""
+    p=d["provider"]
+    ch=d.get("channel",0)
+    if p == "shelly2":
+        base=f"/rpc/Switch.GetStatus?id={ch}"
+        if desired is not None:
+            request(d,"/rpc/Switch.Set","POST",{"id":ch,"on":desired},auth="shelly")
+        v=request(d,base,auth="shelly")
+        return state(v.get("output"),v.get("apower"))
+    if p == "shelly1":
+        base=f"/relay/{ch}"
+        if desired is not None:
+            request(d,base+"?turn="+("on" if desired else "off"),auth="shelly")
+        v=request(d,base,auth="shelly")
+        return state(v.get("ison"))
+    if p == "tasmota":
+        cmd=f"Power{ch}"
+        q={"cmnd":cmd+(" ON" if desired else " OFF") if desired is not None else cmd}
+        if d.get("password"):
+            q.update(user=d.get("username") or "admin",password=d["password"])
+        v=request(d,"/cm?"+urllib.parse.urlencode(q))
+        r=v.get(cmd.upper(),v.get("POWER") if ch==1 else None)
+        return state({"ON":True,"OFF":False}.get(r))
+    if p == "tuya":
+        try:
+            dev=tuya_device(d)
+            if desired is not None:
+                v=dev.set_status(desired,ch)
+                if isinstance(v,dict) and ("Error" in v or "Err" in v):
+                    raise DeviceError("Tuya odmietla príkaz.")
+            v=dev.status()
+            return state(v.get("dps",{}).get(str(ch)))
+        except DeviceError: raise
+        except Exception: raise DeviceError("Tuya: chyba protokolu alebo komunikácie.") from None
+    if p == "home_assistant":
+        entity=d["device_id"]
+        if desired is not None:
+            request(d,"/api/services/switch/turn_"+("on" if desired else "off"),"POST",{"entity_id":entity},auth="bearer")
+        v=request(d,"/api/states/"+entity,auth="bearer")
+        return state({"on":True,"off":False}.get(v.get("state")))
+    if p == "homey":
+        base="/api/manager/devices/device/"+d["device_id"]
+        if desired is not None:
+            request(d,base+"/capability/onoff","PUT",{"value":desired},auth="bearer")
+        v=request(d,base,auth="bearer")
+        caps=v.get("capabilitiesObj") or {}
+        return state((caps.get("onoff") or {}).get("value"),(caps.get("measure_power") or {}).get("value"))
+    if p == "bridge":
+        base="/api/devices/"+d["device_id"]+"/state"
+        # The remote API accepts bearer auth and uses a custom header on writes.
+        v=request(d,base,"GET" if desired is None else "POST",None if desired is None else {"on":desired},auth="bridge")
+        if not v.get("online"): raise DeviceError("Vzdialená zásuvka nie je dostupná.")
+        return state(v.get("on"),v.get("watts"))
+    raise DeviceError("Nepodporovaný konektor.")
+
+class HubServer(ThreadingHTTPServer):
+    daemon_threads=True
+    def __init__(self,address,store,password):
+        self.store=store
+        self.password=password
+        self.device_locks=[threading.RLock() for _ in range(32)]
+        super().__init__(address,Handler)
+    def lock_for(self,i):
+        return self.device_locks[hash(i)%len(self.device_locks)]
+
+class Handler(BaseHTTPRequestHandler):
+    server_version="PandaHub/0.1"
+    def log_message(self,fmt,*args):
+        # Paths include device IDs, but never credentials or request bodies.
+        LOG.info("%s %s",self.command,self.path.split("?")[0])
+    def reply(self,status,data,mime="application/json",extra=None):
+        raw=json.dumps(data,ensure_ascii=False).encode() if mime=="application/json" else data
+        self.send_response(status)
+        self.send_header("Content-Type",mime)
+        self.send_header("Content-Length",str(len(raw)))
+        self.send_header("Cache-Control","no-store")
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("Content-Security-Policy","default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+        if extra:
+            for k,v in extra.items(): self.send_header(k,v)
+        self.end_headers()
+        self.wfile.write(raw)
+    def authorized(self):
+        got=self.headers.get("Authorization","").encode()
+        raw=("admin:"+self.server.password).encode()
+        return any(hmac.compare_digest(got,v) for v in [b"Basic "+base64.b64encode(raw),b"Bearer "+self.server.password.encode()])
+    def body(self):
+        if self.headers.get("Content-Type","").split(";")[0]!="application/json":
+            raise ValueError("Použi application/json.")
+        n=int(self.headers.get("Content-Length","0"))
+        if not 0<n<=8192: raise ValueError("Neplatná veľkosť JSON.")
+        return json.loads(self.rfile.read(n))
+    def handle_route(self):
+        path=urllib.parse.urlsplit(self.path).path
+        if not self.authorized():
+            self.reply(401,{"error":"Vyžaduje sa prihlásenie."},extra={"WWW-Authenticate":'Basic realm="p5plug"'});return
+        if self.command != "GET" and self.headers.get("X-Panda-Request")!="1":
+            self.reply(403,{"error":"Chýba X-Panda-Request."});return
+        store=self.server.store
+        if self.command=="GET":
+            files={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
+            if path in files:
+                name,mime=files[path];self.reply(200,(WEB/name).read_bytes(),mime);return
+            if path=="/api/info":
+                self.reply(200,{"name":"p5plug","platform":"Linux / Docker","providers":PROVIDERS,"limit":MAX_DEVICES});return
+            if path=="/api/devices":
+                self.reply(200,store.list());return
+        if path=="/api/devices" and self.command=="POST":
+            self.reply(201,store.add(self.body()));return
+        m=re.fullmatch(r"/api/devices/([a-f0-9]{32})(/state)?",path)
+        if m:
+            i=m[1]
+            with self.server.lock_for(i):
+                d=store.get(i)
+                if not m[2] and self.command=="DELETE":
+                    store.remove(i);self.reply(200,{"ok":True});return
+                if m[2] and self.command in ("GET","POST"):
+                    desired=None
+                    if self.command=="POST":
+                        body=self.body()
+                        if not isinstance(body,dict) or type(body.get("on")) is not bool: raise ValueError("Pole on musí byť boolean.")
+                        desired=body["on"]
+                    if d["provider"]=="demo":
+                        if desired is not None: store.demo_set(i,desired)
+                        v=state(store.get(i)["demo_on"])
+                    else:
+                        v=control(d,desired)
+                    if desired is not None and v["on"] != desired:
+                        self.reply(409,{"error":"Zásuvka nepotvrdila požadovaný stav.",**v});return
+                    self.reply(200,v);return
+        self.reply(404,{"error":"Neznáme API."})
+    def route(self):
+        try: self.handle_route()
+        except KeyError: self.reply(404,{"error":"Zariadenie neexistuje."})
+        except ValueError as exc: self.reply(400,{"error":str(exc)[:160]})
+        except DeviceError as exc: self.reply(502,{"online":False,"on":None,"error":str(exc)})
+        except (BrokenPipeError,ConnectionResetError): pass
+        except Exception:
+            LOG.error("Neočakávaná chyba pri obsluhe požiadavky.")
+            self.reply(500,{"error":"Interná chyba."})
+    do_GET=do_POST=do_DELETE=route
+
+def main():
+    logging.basicConfig(level=logging.INFO,format="%(levelname)s %(message)s")
+    password=os.getenv("PANDA_PASSWORD","")
+    if password=="CHANGE-THIS-BEFORE-USE" or len(password)<12 or not password.isascii() or any(ord(c)<33 or ord(c)>126 for c in password):
+        raise SystemExit("Nastav PANDA_PASSWORD (aspoň 12 tlačiteľných ASCII znakov bez medzier).")
+    store=Store(Path(os.getenv("PANDA_DATA",str(ROOT/"data")))/"devices.json")
+    address=(os.getenv("PANDA_BIND","0.0.0.0"),int(os.getenv("PANDA_PORT","8080")))
+    hub=HubServer(address,store,password)
+    LOG.info("p5plug na porte %s",address[1])
+    try: hub.serve_forever()
+    except KeyboardInterrupt: pass
+    finally: hub.server_close()
+
+if __name__=="__main__":
+    main()
