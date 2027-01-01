@@ -7,3 +7,6 @@
 // For optional experimental direct Tuya 3.4 / 3.5:
 // Install LynkTuyaLocal Arduino library, then change 0 to 1:
 #define PANDA_ENABLE_TUYA 0
+// Optional remote PlayStation engine (Linux p5plug gateway, not Reactor directly).
+#define PANDA_CONSOLE_GATEWAY "" // LAN IPv4:port, e.g. 192.168.1.50:8080
+#define PANDA_CONSOLE_TOKEN "" // PANDA_PASSWORD of that Linux hub

@@ -6,6 +6,13 @@ services:
       - "8080:8080"
     environment:
       PANDA_PASSWORD: "${PANDA_PASSWORD}"
+      P5_REACTOR_URL: "${P5_REACTOR_URL:-}"
+      P5_REACTOR_PASSWORD: "${P5_REACTOR_PASSWORD:-}"
+      P5_REACTOR_WEB_URL: "${P5_REACTOR_WEB_URL:-}"
+      P5_WAKER_URL: "${P5_WAKER_URL:-}"
+      P5_WAKER_USER: "${P5_WAKER_USER:-}"
+      P5_WAKER_PASSWORD: "${P5_WAKER_PASSWORD:-}"
+      P5_CONSOLE_KIND: "${P5_CONSOLE_KIND:-PS5}"
     volumes:
       - hub-data:/data
     security_opt:

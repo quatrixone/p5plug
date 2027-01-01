@@ -6,19 +6,43 @@ const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101924">
-  <title>Pandasmart · Plug Hub</title>
+  <title>p5plug · PlayStation Hub</title>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLUG HUB</small></div></div>
-      <nav><a href="#devices" class="selected"><span class="navmark">▦</span> Zásuvky</a><a href="#connection"><span class="navmark">◉</span> Hub</a></nav>
+      <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
+      <nav><a href="#console" class="selected"><span class="navmark">◈</span> PlayStation</a><a href="#devices"><span class="navmark">▦</span> Zásuvky</a><a href="#connection"><span class="navmark">◉</span> Hub</a></nav>
       <div class="hub-panel" id="connection"><span class="led"></span><div><b id="hubName">Pripájanie</b><small id="hubPlatform">Lokálny hub</small></div></div>
     </aside>
     <main>
-      <header class="topbar"><div><p class="eyebrow">SMART HOME / ZÁSUVKY</p><h1>Moje zariadenia</h1><p class="subtitle">Ovládaj zásuvky v lokálnej sieti.</p></div><div class="actions"><button id="refresh" class="button secondary" type="button">↻ Obnoviť</button><button id="add" class="button primary" type="button">＋ Pridať zásuvku</button></div></header>
+      <header class="topbar"><div><p class="eyebrow">PLAYSTATION / SMART HOME</p><h1>PlayStation Hub</h1><p class="subtitle">PS Reactor a lokálne ovládanie napájania.</p></div><div class="actions"><button id="refresh" class="button secondary" type="button">↻ Obnoviť</button><button id="add" class="button primary" type="button">＋ Pridať zásuvku</button></div></header>
+      <section class="console-panel" id="console" aria-label="Ovládanie PlayStation">
+        <div class="console-head">
+          <div class="console-title"><span class="console-icon" aria-hidden="true">⌁</span><div><h2 id="consoleTitle">PlayStation</h2><p id="consoleState">Pripájanie k PS Reactor…</p></div></div>
+          <a class="button secondary" id="reactorLink" target="_blank" rel="noopener noreferrer" hidden>Otvoriť PS Reactor ↗</a>
+        </div>
+        <div class="console-info" id="consoleInfo" hidden>
+          <div><small>Reactor</small><strong id="reactorVersion">—</strong></div>
+          <div><small>Automatický pass</small><strong id="autoPass">—</strong></div>
+          <div><small>Aktívna operácia</small><strong id="reactorHolder">—</strong></div>
+          <div><small>Posledný výsledok</small><strong id="reactorResult">—</strong></div>
+        </div>
+        <div id="consoleActions" class="console-actions">
+          <button class="button primary" data-action="wake" disabled>Prebudiť</button>
+          <button class="button secondary" data-action="rest" disabled>Režim odpočinku</button>
+          <button class="button secondary" data-action="restart" disabled>Reštartovať</button>
+          <button class="button secondary" data-action="bt_wake" disabled hidden>Zapnúť cez Bluetooth</button>
+          <button class="button secondary" data-action="auto_on" disabled>Zapnúť auto pass</button>
+          <button class="button secondary" data-action="auto_off" disabled>Pozastaviť auto pass</button>
+          <button class="button secondary" data-action="stop_pass" disabled>Zastaviť pass</button>
+        </div>
+        <p id="consoleNotice" role="status" hidden></p>
+        <div class="console-plugins" id="consolePlugins" hidden><h3>Pluginy Reactor</h3><div id="pluginList"></div></div>
+        <p class="console-warning">Nevypínaj napájanie bežiacej konzoly ani v režime odpočinku. Zásuvka nenahrádza bezpečné vypnutie konzoly.</p>
+      </section>
       <section class="summary" aria-label="Prehľad">
         <article class="metric"><span class="metric-label">Zariadenia</span><strong id="total">—</strong><small>Pridané do hubu</small></article>
         <article class="metric"><span class="metric-label"><span class="dot green"></span> Zapnuté</span><strong id="onCount">—</strong><small>Potvrdený stav</small></article>
@@ -60,6 +84,12 @@ const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
 </html>
 )PANDA";
 const char ASSET_CSS[] PROGMEM = R"PANDA(:root{color-scheme:dark;--bg:#0e151f;--surface:#152130;--line:#25364a;--text:#eef4fb;--muted:#91a5bd;--blue:#6ca9ff;--green:#57e7b0;--orange:#f2b87d;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 76% 0%,#1a2c46 0%,transparent 42%),var(--bg);color:var(--text);min-height:100vh}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.52;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:3px}button:hover:not(:disabled){filter:brightness(1.13)}.shell{min-height:100vh;display:grid;grid-template-columns:230px 1fr}.sidebar{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);background:#101a27a8;display:flex;flex-direction:column;padding:28px 20px;gap:46px}.brand{display:flex;align-items:center;gap:12px}.brandmark{background:linear-gradient(145deg,#96c8ff,#3479ef);color:#fff;font-size:26px;font-weight:850;font-style:italic;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;box-shadow:0 6px 20px #3678f224}.brand strong{font-size:13px;letter-spacing:1.6px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:2px}.sidebar nav{display:grid;gap:6px}.sidebar nav a{padding:12px 14px;border:1px solid transparent;display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--muted);border-radius:11px;font-weight:600}.sidebar nav a.selected{background:#203653;border-color:#2d496a;color:#c5e0ff}.navmark{width:18px;font-size:19px;color:var(--blue)}.hub-panel{margin-top:auto;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:13px;background:#121d2b;padding:12px}.hub-panel b{font-size:12px}.hub-panel small{display:block;font-size:11px;color:var(--muted)}.led,.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#738398;flex-shrink:0}.led.online,.green{background:var(--green);box-shadow:0 0 10px #57e7b045}.orange{background:var(--orange)}main{max-width:1450px;width:100%;margin:auto;padding:44px 40px 20px;align-self:start}.topbar{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:32px}.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.7px;color:var(--blue);margin:0 0 9px}h1{font-size:clamp(26px,3vw,38px);line-height:1.15;letter-spacing:-1.1px;margin:0}h2{font-size:23px;margin:0;letter-spacing:-.4px}h3{margin:0}.subtitle,.section-head p{margin:7px 0 0;color:var(--muted)}.actions,.dialog-actions{display:flex;gap:10px;flex-shrink:0}.button{border:1px solid #354c65;border-radius:10px;padding:10px 15px;font-weight:650;white-space:nowrap}.primary{color:#061427;background:linear-gradient(135deg,#82beff,#5893f5);border-color:#82b5ff}.secondary{background:#172536;color:var(--text)}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:38px}.metric{border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#1c2a3c,#152130);padding:19px}.metric-label{color:var(--muted);font-weight:600;font-size:13px;display:flex;gap:8px;align-items:center}.metric strong{display:block;font-size:32px;line-height:1.3;margin:10px 0 2px;font-weight:700;font-variant-numeric:tabular-nums}.metric small{color:var(--muted);font-size:12px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.section-head p{font-size:12px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.device-card{border:1px solid var(--line);padding:19px;background:linear-gradient(155deg,#1a293a,#142130);border-radius:17px;min-width:0;box-shadow:0 8px 18px #0000000d}.device-card.active{border-color:#365b83;background:linear-gradient(155deg,#213651,#152336)}.device-top,.detail,.device-bottom,.card-footer{display:flex;justify-content:space-between;align-items:center;gap:10px}.device-top{margin-bottom:18px}.plug-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:13px;position:relative;background:#23384e;flex-shrink:0}.plug-icon::before{content:"";width:20px;height:20px;border:2px solid #91b9ef;border-radius:50%;background:radial-gradient(circle at 32% 50%,#91b9ef 0 1.5px,transparent 2.5px),radial-gradient(circle at 68% 50%,#91b9ef 0 1.5px,transparent 2.5px)}.active .plug-icon{background:#2e5078}.active .plug-icon::before{border-color:#c1deff}.status{border:1px solid #3b4b60;color:#a6b3c7;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.7px;border-radius:99px;padding:5px 8px;white-space:nowrap}.active .status{color:var(--green);border-color:#2a6555;background:#204337}.offline .status{color:var(--orange);border-color:#634b37;background:#352d29}.name{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.room{font-size:13px;color:var(--muted);margin:4px 0 14px;min-height:19px}.detail{font-size:12px;color:#a6b9ce;padding-bottom:15px;border-bottom:1px solid var(--line)}.provider{padding:4px 7px;background:#22344a;border-radius:6px}.power{white-space:nowrap}.device-bottom{padding:14px 0}.device-bottom small{display:block;color:var(--muted);font-size:11px}.device-bottom strong{display:block;font-size:15px}.toggle{width:47px;height:28px;position:relative;border:1px solid #466079;background:#33475d;border-radius:20px;flex-shrink:0;transition:.15s}.toggle span{position:absolute;width:18px;height:18px;border-radius:100%;left:4px;top:4px;background:#c7d4e5;transition:.15s}.toggle[aria-checked=true]{background:#69a5ff;border-color:#80b8ff}.toggle[aria-checked=true] span{left:23px;background:#102640}.card-footer{border-top:1px solid var(--line);padding-top:10px}.text-button{background:none;border:0;color:var(--muted);font-size:12px;padding:4px 0}.text-button.check{color:var(--blue)}.text-button.remove:hover{color:#ffa0a5}.device-error{font-size:12px;color:var(--orange);margin:8px 0 0;overflow-wrap:anywhere}.empty{border:1px dashed #3d5269;border-radius:17px;text-align:center;padding:56px 18px;margin-top:12px}.empty .plug-icon{margin:0 auto 15px}.empty p{color:var(--muted);margin:8px 0 22px}footer{color:#71889f;font-size:12px;margin-top:42px;border-top:1px solid var(--line);padding-top:21px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}select,input{color:var(--text);border:1px solid #354c65;border-radius:9px;background:#101b29;padding:10px 12px;width:100%;min-width:0}input::placeholder{color:#66819e}dialog{border:1px solid #3b5270;background:#162334;color:var(--text);border-radius:19px;padding:24px;width:min(540px,calc(100% - 24px));max-height:90vh;overflow:auto;box-shadow:0 30px 90px #0008}dialog::backdrop{background:#060d17b9;backdrop-filter:blur(4px)}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.icon-button{width:35px;height:35px;border:1px solid var(--line);border-radius:10px;background:#223448;color:var(--text);font-size:24px;line-height:1}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.form-grid label{display:grid;gap:5px;font-size:12px;font-weight:600;color:#b9c9dc}.wide{grid-column:1/-1}.help{font-size:12px;margin:0;color:var(--muted)}.dialog-actions{justify-content:flex-end;margin-top:24px}.error,#notice{padding:10px 12px;border:1px solid #805143;color:#ffcab0;border-radius:10px;background:#36262a;font-size:13px}#notice{margin:0 0 14px}[hidden]{display:none!important}@media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar{width:190px;padding:24px 14px}.shell{grid-template-columns:190px 1fr}main{padding:32px 26px}.metric{padding:14px}}@media(max-width:760px){.shell{display:block}.sidebar{height:auto;position:static;width:auto;flex-direction:row;align-items:center;padding:12px 16px;gap:12px;border-bottom:1px solid var(--line);border-right:none}.sidebar nav{display:none}.hub-panel{margin:0 0 0 auto;padding:8px;border:none;background:none}.hub-panel small{display:none}.brandmark{width:32px;height:32px;font-size:21px}.brand strong{font-size:11px}main{padding:25px 16px}.topbar{align-items:flex-start;flex-direction:column;gap:16px;margin-bottom:22px}.summary{grid-template-columns:repeat(2,1fr);margin-bottom:26px;gap:10px}.metric strong{font-size:28px}.grid{gap:10px}.device-card{padding:13px}.device-top{margin-bottom:13px}.name{font-size:16px}.detail{gap:5px}.section-head{align-items:end}.filters select{max-width:150px}}@media(max-width:420px){.grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}.device-card{padding:18px}.metric small{font-size:11px}}
+
+.console-panel{padding:24px;margin-bottom:28px;border:1px solid #426795;background:linear-gradient(145deg,#192e48,#142437 70%);border-radius:18px}
+.console-head,.console-title{display:flex;align-items:center;gap:14px}.console-head{justify-content:space-between;flex-wrap:wrap}.console-title h2{margin:0 0 4px;font-size:23px}.console-title p{margin:0;color:#a8bed6;font-size:13px}.console-icon{display:grid;place-items:center;width:52px;height:52px;background:#284e80;border:1px solid #4b78b6;border-radius:14px;color:#b1d4ff;font-size:35px;font-weight:700;flex-shrink:0}.console-head a{text-decoration:none;display:inline-flex;align-items:center}
+.console-info{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}.console-info>div{background:#101f31;border:1px solid #2e4663;border-radius:11px;padding:12px;min-width:0}.console-info small,.console-info strong{display:block;overflow-wrap:anywhere}.console-info small{color:#8da7c3;margin-bottom:6px;font-size:12px}.console-info strong{font-size:14px}
+.console-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}.console-actions .button{font-size:13px}.console-plugins{margin-top:20px}.console-plugins h3{margin:0 0 9px;font-size:13px;color:#b0c9e6}#pluginList{display:flex;flex-wrap:wrap;gap:7px}.plugin-chip{border-radius:7px;background:#26415e;font-size:12px;padding:6px 9px;overflow-wrap:anywhere}.console-warning{color:#afbbcc;font-size:12px;margin:18px 0 0;line-height:1.55}#consoleNotice{font-size:13px;overflow-wrap:anywhere;color:#c4dfff;margin:14px 0}.console-actions button:disabled{opacity:.42}
+@media(max-width:760px){.console-panel{padding:16px;margin-bottom:22px}.console-info{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.console-title h2{font-size:20px}.console-actions .button{padding:9px 11px}}
 )PANDA";
 const char ASSET_JS[] PROGMEM = R"PANDA('use strict';
 const $=id=>document.getElementById(id);
@@ -135,16 +165,65 @@ function syncFields(){
 function openDialog(){$('deviceForm').reset();$('formError').hidden=true;syncFields();$('dialog').showModal();}
 $('provider').addEventListener('change',syncFields);$('add').onclick=$('emptyAdd').onclick=openDialog;
 $('close').onclick=$('cancel').onclick=()=>$('dialog').close();
-$('filter').onchange=render;$('refresh').onclick=refresh;
+$('filter').onchange=render;$('refresh').onclick=()=>{refreshConsole();refresh();};
 $('deviceForm').addEventListener('submit',async e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.channel!==undefined)d.channel=Number(d.channel);$('save').disabled=true;$('formError').hidden=true;
   try{const item=await api('/api/devices','POST',d);$('dialog').close();devices.push(item);render();await check(item,true);}
   catch(err){$('formError').textContent=err.message;$('formError').hidden=false;}finally{$('save').disabled=false;}
 });
+let consoleStatus=null, consoleLoading=false, consoleBusy=false;
+const consoleButtons=[...document.querySelectorAll('[data-action]')];
+function displayValue(value){
+  if(typeof value==='string'||typeof value==='number')return String(value)||'—';
+  if(value&&typeof value==='object')return displayValue(value.line||value.result||value.text||value.error||value.op);
+  return '—';
+}
+function consoleNotice(message=''){
+  const node=$('consoleNotice');node.textContent=message;node.hidden=!message;
+}
+function renderConsole(){
+  const s=consoleStatus||{};
+  $('consoleTitle').textContent=s.console_kind||'PlayStation';
+  $('consoleState').textContent=s.available?'PS Reactor pripojený · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor nedostupný'):'PS Reactor nie je nakonfigurovaný. Pozri docs/reactor.md.';
+  $('consoleInfo').hidden=!s.available;
+  $('reactorVersion').textContent=displayValue(s.version);
+  $('autoPass').textContent=s.auto_pass===true?'Zapnutý':s.auto_pass===false?'Pozastavený':'—';
+  $('reactorHolder').textContent=displayValue(s.holder||s.running);
+  $('reactorResult').textContent=displayValue(s.last_result||s.last_power);
+  const a=$('reactorLink');a.hidden=true;
+  try{const u=new URL(s.web_url);if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password){a.href=u.href;a.hidden=false;}}catch{}
+  const list=$('pluginList');list.replaceChildren();
+  for(const p of s.plugins||[]){
+    const item=document.createElement('span');item.className='plugin-chip';item.textContent=[p.name,p.version,p.state|| (p.running?'Beží':'')].filter(Boolean).join(' · ')||'Plugin';list.append(item);
+  }
+  $('consolePlugins').hidden=!s.available||!list.childElementCount;
+  for(const b of consoleButtons){
+    const action=b.dataset.action, bt=action==='bt_wake';
+    b.hidden=bt&&!s.bt_waker;
+    b.disabled=consoleBusy||(bt?!s.bt_waker:!s.available)||(action==='auto_on'&&s.auto_pass===true)||(action==='auto_off'&&s.auto_pass===false);
+  }
+}
+async function refreshConsole(){
+  if(consoleLoading||consoleBusy)return;
+  consoleLoading=true;
+  try{consoleStatus=await api('/api/console');}
+  catch(e){consoleStatus={...consoleStatus,available:false,enabled:true,error:e.message};}
+  finally{consoleLoading=false;renderConsole();}
+}
+async function consoleAction(action){
+  if(consoleBusy||consoleLoading)return;
+  const prompts={rest:'Prepnúť konzolu do režimu odpočinku?',restart:'Reštartovať konzolu?',auto_on:'Povoliť automatické spúšťanie nakonfigurovaných pluginov Reactor?',stop_pass:'Zastaviť prebiehajúci pass?'};
+  if(prompts[action]&&!confirm(prompts[action]))return;
+  consoleBusy=true;renderConsole();consoleNotice('Odosielam požiadavku…');
+  try{await api('/api/console/action','POST',{action});consoleNotice('Požiadavka prijatá. Skutočný výsledok over v stave Reactor.');}
+  catch(e){consoleNotice(e.message);}
+  finally{consoleBusy=false;renderConsole();await refreshConsole();}
+}
+for(const b of consoleButtons)b.onclick=()=>consoleAction(b.dataset.action);
 async function start(){
   $('add').disabled=$('emptyAdd').disabled=true;
-  try{const info=await api('/api/info');supported=info.providers;platform=info.platform;$('hubName').textContent='Hub online';$('hubPlatform').textContent=platform;document.querySelector('.led').classList.add('online');for(const p of supported){const o=document.createElement('option');o.value=p;o.textContent=labels[p]||p;$('provider').append(o);}$('provider').value=supported.includes('tuya')?'tuya':supported[0];$('add').disabled=$('emptyAdd').disabled=false;await refresh();}
+  try{const info=await api('/api/info');supported=info.providers;platform=info.platform;$('hubName').textContent='Hub online';$('hubPlatform').textContent=platform;document.querySelector('.led').classList.add('online');for(const p of supported){const o=document.createElement('option');o.value=p;o.textContent=labels[p]||p;$('provider').append(o);}$('provider').value=supported.includes('tuya')?'tuya':supported[0];$('add').disabled=$('emptyAdd').disabled=false;await refreshConsole();await refresh();}
   catch(e){$('hubName').textContent='Hub nedostupný';notice(e.message);}
 }
-start();setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!busy.size)refresh();},20000);
+start();setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!refreshing&&!busy.size)refreshConsole();},10000);setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!busy.size)refresh();},20000);
 )PANDA";

@@ -1,6 +1,18 @@
-# p5plug (MVP 0.1)
+# p5plug – PlayStation Hub (MVP)
 
-Jednoduchý samostatný smart-home hub určený pre **zásuvky a vypínače**. Nestačí len Google Home účet: zariadenia musia poskytovať niektorý z podporovaných protokolov alebo byť dostupné cez Home Assistant / Homey. Ovládanie je výhradne lokálne; nie je potrebný cloud Pandasmart.
+**PS Reactor Core + smart zásuvky v jednom ovládacom rozhraní.** Hlavnou funkcionalitou je ovládanie PlayStation cez samostatný Rust engine [PS Reactor Core](https://gitlab.com/psreactor/core) (GNU AGPLv3). p5plug pridáva lokálne ovládanie zásuviek, API a spoločný web na Raspberry Pi, Docker a ESP32.
+
+## PlayStation – hlavná funkcionalita
+
+- Stav Reactor, prebudenie Remote Play, režim odpočinku, reštart, automatický pass a prehľad pluginov.
+- Párovanie, makrá a nastavenie pluginov cez pôvodné Reactor UI.
+- Voliteľný zapínací BT waker na samostatnom klasickom ESP32.
+- Lokálne zásuvky ako samostatný doplnok (bez automatického tvrdého vypínania konzoly).
+- Raspberry Pi / Docker spúšťajú Reactor; ESP32 ovláda vzdialený engine cez Linux p5plug gateway.
+
+**[Postup inštalácie PS Reactor, spoločný Docker stack, ESP32 a Bluetooth waker →](docs/reactor.md)**
+
+Zásuvky môžu fungovať aj bez Reactor. Google Home účet sám o sebe nestačí: zásuvky musia poskytovať niektorý z podporovaných protokolov alebo byť dostupné cez Home Assistant / Homey. 
 
 ## Varianty
 

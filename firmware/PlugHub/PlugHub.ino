@@ -8,6 +8,12 @@
 #include <time.h>
 #include "secrets.h"
 #include "web_assets.h"
+#ifndef PANDA_CONSOLE_GATEWAY
+#define PANDA_CONSOLE_GATEWAY ""
+#endif
+#ifndef PANDA_CONSOLE_TOKEN
+#define PANDA_CONSOLE_TOKEN ""
+#endif
 #if PANDA_ENABLE_TUYA
 #include <LynkTuya.h>
 #endif
@@ -133,7 +139,7 @@ bool httpJson(JsonObjectConst d,const String& path,JsonDocument& result,const ch
   WiFiClient client;HTTPClient http;
   String url="http://"+d["host"].as<String>()+path;
   if(!http.begin(client,url)){errorText="Nedostupná adresa.";return false;}
-  http.setConnectTimeout(2500);http.setTimeout(4000);http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+  http.setConnectTimeout(2500);http.setTimeout(authType=="bridge"?12000:4000);http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   if(authType=="basic" && d["username"].as<String>().length() && d["password"].as<String>().length())
     http.setAuthorization(d["username"].as<const char*>(),d["password"].as<const char*>());
   if(authType=="bearer"||authType=="bridge")http.addHeader("Authorization","Bearer "+d["token"].as<String>());
@@ -238,6 +244,35 @@ void info(){
   JsonArray a=out["providers"].to<JsonArray>();for(const char* p:providers)a.add(p);
   jsonReply(200,out.as<JsonVariantConst>());
 }
+bool consoleGateway(JsonDocument& config){
+  String host=PANDA_CONSOLE_GATEWAY,token=PANDA_CONSOLE_TOKEN;
+  if(!host.length()||!token.length()||!validHost(host))return false;
+  config["host"]=host;config["token"]=token;return true;
+}
+void consoleStatus(){
+  if(!auth())return;
+  JsonDocument config,out;
+  if(!consoleGateway(config)){
+    out["enabled"]=false;out["available"]=false;out["bt_waker"]=false;
+  }else if(!httpJson(config.as<JsonObjectConst>(),"/api/console",out,"GET","","bridge")){
+    out.clear();out["enabled"]=true;out["available"]=false;out["error"]="p5plug Reactor gateway nedostupný.";
+  }
+  jsonReply(200,out.as<JsonVariantConst>());
+}
+void consoleAction(){
+  if(!auth()||!writeAuth())return;
+  JsonDocument config,body,out;
+  if(!readBody(body))return;
+  String action=body["action"]|"";
+  if(action!="wake"&&action!="rest"&&action!="restart"&&action!="auto_on"&&action!="auto_off"&&action!="stop_pass"&&action!="bt_wake"){
+    replyError(400,"Nepodporovaná konzolová akcia.");return;
+  }
+  if(!consoleGateway(config)){replyError(503,"Nastav PANDA_CONSOLE_GATEWAY a PANDA_CONSOLE_TOKEN.");return;}
+  JsonDocument request;request["action"]=action;
+  String payload;serializeJson(request,payload);
+  if(!httpJson(config.as<JsonObjectConst>(),"/api/console/action",out,"POST",payload,"bridge")){replyError(502,errorText);return;}
+  jsonReply(202,out.as<JsonVariantConst>());
+}
 void listDevices(){
   if(!auth())return;
   JsonDocument out;JsonArray a=out.to<JsonArray>();for(JsonObjectConst d:db.as<JsonArray>())publicDevice(d,a.add<JsonObject>());
@@ -298,6 +333,8 @@ void setup(){
   server.on("/style.css",HTTP_GET,[]{serveAsset("text/css; charset=utf-8",ASSET_CSS);});
   server.on("/app.js",HTTP_GET,[]{serveAsset("text/javascript; charset=utf-8",ASSET_JS);});
   server.on("/api/info",HTTP_GET,info);
+  server.on("/api/console",HTTP_GET,consoleStatus);
+  server.on("/api/console/action",HTTP_POST,consoleAction);
   server.on("/api/devices",HTTP_GET,listDevices);
   server.on("/api/devices",HTTP_POST,addDevice);
   server.onNotFound(other);

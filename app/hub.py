@@ -13,6 +13,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from app.reactor import ReactorClient, ReactorError
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -240,9 +241,10 @@ def control(d, desired=None):
 
 class HubServer(ThreadingHTTPServer):
     daemon_threads=True
-    def __init__(self,address,store,password):
+    def __init__(self,address,store,password,reactor=None):
         self.store=store
         self.password=password
+        self.reactor=reactor if reactor is not None else ReactorClient()
         self.device_locks=[threading.RLock() for _ in range(32)]
         super().__init__(address,Handler)
     def lock_for(self,i):
@@ -283,6 +285,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "GET" and self.headers.get("X-Panda-Request")!="1":
             self.reply(403,{"error":"Chýba X-Panda-Request."});return
         store=self.server.store
+        if path=="/api/console" and self.command=="GET":
+            self.reply(200,self.server.reactor.status());return
+        if path=="/api/console/action" and self.command=="POST":
+            data=self.body()
+            if not isinstance(data,dict):raise ValueError("Očakávaný JSON objekt.")
+            self.reply(202,self.server.reactor.action(data.get("action")));return
         if self.command=="GET":
             files={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
             if path in files:
@@ -319,6 +327,7 @@ class Handler(BaseHTTPRequestHandler):
         try: self.handle_route()
         except KeyError: self.reply(404,{"error":"Zariadenie neexistuje."})
         except ValueError as exc: self.reply(400,{"error":str(exc)[:160]})
+        except ReactorError as exc: self.reply(exc.status,{"error":str(exc)})
         except DeviceError as exc: self.reply(502,{"online":False,"on":None,"error":str(exc)})
         except (BrokenPipeError,ConnectionResetError): pass
         except Exception:
@@ -333,7 +342,7 @@ def main():
         raise SystemExit("Nastav PANDA_PASSWORD (aspoň 12 tlačiteľných ASCII znakov bez medzier).")
     store=Store(Path(os.getenv("PANDA_DATA",str(ROOT/"data")))/"devices.json")
     address=(os.getenv("PANDA_BIND","0.0.0.0"),int(os.getenv("PANDA_PORT","8080")))
-    hub=HubServer(address,store,password)
+    hub=HubServer(address,store,password,ReactorClient.from_env())
     LOG.info("p5plug na porte %s",address[1])
     try: hub.serve_forever()
     except KeyboardInterrupt: pass

@@ -72,15 +72,64 @@ function syncFields(){
 function openDialog(){$('deviceForm').reset();$('formError').hidden=true;syncFields();$('dialog').showModal();}
 $('provider').addEventListener('change',syncFields);$('add').onclick=$('emptyAdd').onclick=openDialog;
 $('close').onclick=$('cancel').onclick=()=>$('dialog').close();
-$('filter').onchange=render;$('refresh').onclick=refresh;
+$('filter').onchange=render;$('refresh').onclick=()=>{refreshConsole();refresh();};
 $('deviceForm').addEventListener('submit',async e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.channel!==undefined)d.channel=Number(d.channel);$('save').disabled=true;$('formError').hidden=true;
   try{const item=await api('/api/devices','POST',d);$('dialog').close();devices.push(item);render();await check(item,true);}
   catch(err){$('formError').textContent=err.message;$('formError').hidden=false;}finally{$('save').disabled=false;}
 });
+let consoleStatus=null, consoleLoading=false, consoleBusy=false;
+const consoleButtons=[...document.querySelectorAll('[data-action]')];
+function displayValue(value){
+  if(typeof value==='string'||typeof value==='number')return String(value)||'—';
+  if(value&&typeof value==='object')return displayValue(value.line||value.result||value.text||value.error||value.op);
+  return '—';
+}
+function consoleNotice(message=''){
+  const node=$('consoleNotice');node.textContent=message;node.hidden=!message;
+}
+function renderConsole(){
+  const s=consoleStatus||{};
+  $('consoleTitle').textContent=s.console_kind||'PlayStation';
+  $('consoleState').textContent=s.available?'PS Reactor pripojený · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor nedostupný'):'PS Reactor nie je nakonfigurovaný. Pozri docs/reactor.md.';
+  $('consoleInfo').hidden=!s.available;
+  $('reactorVersion').textContent=displayValue(s.version);
+  $('autoPass').textContent=s.auto_pass===true?'Zapnutý':s.auto_pass===false?'Pozastavený':'—';
+  $('reactorHolder').textContent=displayValue(s.holder||s.running);
+  $('reactorResult').textContent=displayValue(s.last_result||s.last_power);
+  const a=$('reactorLink');a.hidden=true;
+  try{const u=new URL(s.web_url);if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password){a.href=u.href;a.hidden=false;}}catch{}
+  const list=$('pluginList');list.replaceChildren();
+  for(const p of s.plugins||[]){
+    const item=document.createElement('span');item.className='plugin-chip';item.textContent=[p.name,p.version,p.state|| (p.running?'Beží':'')].filter(Boolean).join(' · ')||'Plugin';list.append(item);
+  }
+  $('consolePlugins').hidden=!s.available||!list.childElementCount;
+  for(const b of consoleButtons){
+    const action=b.dataset.action, bt=action==='bt_wake';
+    b.hidden=bt&&!s.bt_waker;
+    b.disabled=consoleBusy||(bt?!s.bt_waker:!s.available)||(action==='auto_on'&&s.auto_pass===true)||(action==='auto_off'&&s.auto_pass===false);
+  }
+}
+async function refreshConsole(){
+  if(consoleLoading||consoleBusy)return;
+  consoleLoading=true;
+  try{consoleStatus=await api('/api/console');}
+  catch(e){consoleStatus={...consoleStatus,available:false,enabled:true,error:e.message};}
+  finally{consoleLoading=false;renderConsole();}
+}
+async function consoleAction(action){
+  if(consoleBusy||consoleLoading)return;
+  const prompts={rest:'Prepnúť konzolu do režimu odpočinku?',restart:'Reštartovať konzolu?',auto_on:'Povoliť automatické spúšťanie nakonfigurovaných pluginov Reactor?',stop_pass:'Zastaviť prebiehajúci pass?'};
+  if(prompts[action]&&!confirm(prompts[action]))return;
+  consoleBusy=true;renderConsole();consoleNotice('Odosielam požiadavku…');
+  try{await api('/api/console/action','POST',{action});consoleNotice('Požiadavka prijatá. Skutočný výsledok over v stave Reactor.');}
+  catch(e){consoleNotice(e.message);}
+  finally{consoleBusy=false;renderConsole();await refreshConsole();}
+}
+for(const b of consoleButtons)b.onclick=()=>consoleAction(b.dataset.action);
 async function start(){
   $('add').disabled=$('emptyAdd').disabled=true;
-  try{const info=await api('/api/info');supported=info.providers;platform=info.platform;$('hubName').textContent='Hub online';$('hubPlatform').textContent=platform;document.querySelector('.led').classList.add('online');for(const p of supported){const o=document.createElement('option');o.value=p;o.textContent=labels[p]||p;$('provider').append(o);}$('provider').value=supported.includes('tuya')?'tuya':supported[0];$('add').disabled=$('emptyAdd').disabled=false;await refresh();}
+  try{const info=await api('/api/info');supported=info.providers;platform=info.platform;$('hubName').textContent='Hub online';$('hubPlatform').textContent=platform;document.querySelector('.led').classList.add('online');for(const p of supported){const o=document.createElement('option');o.value=p;o.textContent=labels[p]||p;$('provider').append(o);}$('provider').value=supported.includes('tuya')?'tuya':supported[0];$('add').disabled=$('emptyAdd').disabled=false;await refreshConsole();await refresh();}
   catch(e){$('hubName').textContent='Hub nedostupný';notice(e.message);}
 }
-start();setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!busy.size)refresh();},20000);
+start();setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!refreshing&&!busy.size)refreshConsole();},10000);setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!busy.size)refresh();},20000);

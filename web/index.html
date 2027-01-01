@@ -4,19 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101924">
-  <title>Pandasmart · Plug Hub</title>
+  <title>p5plug · PlayStation Hub</title>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLUG HUB</small></div></div>
-      <nav><a href="#devices" class="selected"><span class="navmark">▦</span> Zásuvky</a><a href="#connection"><span class="navmark">◉</span> Hub</a></nav>
+      <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
+      <nav><a href="#console" class="selected"><span class="navmark">◈</span> PlayStation</a><a href="#devices"><span class="navmark">▦</span> Zásuvky</a><a href="#connection"><span class="navmark">◉</span> Hub</a></nav>
       <div class="hub-panel" id="connection"><span class="led"></span><div><b id="hubName">Pripájanie</b><small id="hubPlatform">Lokálny hub</small></div></div>
     </aside>
     <main>
-      <header class="topbar"><div><p class="eyebrow">SMART HOME / ZÁSUVKY</p><h1>Moje zariadenia</h1><p class="subtitle">Ovládaj zásuvky v lokálnej sieti.</p></div><div class="actions"><button id="refresh" class="button secondary" type="button">↻ Obnoviť</button><button id="add" class="button primary" type="button">＋ Pridať zásuvku</button></div></header>
+      <header class="topbar"><div><p class="eyebrow">PLAYSTATION / SMART HOME</p><h1>PlayStation Hub</h1><p class="subtitle">PS Reactor a lokálne ovládanie napájania.</p></div><div class="actions"><button id="refresh" class="button secondary" type="button">↻ Obnoviť</button><button id="add" class="button primary" type="button">＋ Pridať zásuvku</button></div></header>
+      <section class="console-panel" id="console" aria-label="Ovládanie PlayStation">
+        <div class="console-head">
+          <div class="console-title"><span class="console-icon" aria-hidden="true">⌁</span><div><h2 id="consoleTitle">PlayStation</h2><p id="consoleState">Pripájanie k PS Reactor…</p></div></div>
+          <a class="button secondary" id="reactorLink" target="_blank" rel="noopener noreferrer" hidden>Otvoriť PS Reactor ↗</a>
+        </div>
+        <div class="console-info" id="consoleInfo" hidden>
+          <div><small>Reactor</small><strong id="reactorVersion">—</strong></div>
+          <div><small>Automatický pass</small><strong id="autoPass">—</strong></div>
+          <div><small>Aktívna operácia</small><strong id="reactorHolder">—</strong></div>
+          <div><small>Posledný výsledok</small><strong id="reactorResult">—</strong></div>
+        </div>
+        <div id="consoleActions" class="console-actions">
+          <button class="button primary" data-action="wake" disabled>Prebudiť</button>
+          <button class="button secondary" data-action="rest" disabled>Režim odpočinku</button>
+          <button class="button secondary" data-action="restart" disabled>Reštartovať</button>
+          <button class="button secondary" data-action="bt_wake" disabled hidden>Zapnúť cez Bluetooth</button>
+          <button class="button secondary" data-action="auto_on" disabled>Zapnúť auto pass</button>
+          <button class="button secondary" data-action="auto_off" disabled>Pozastaviť auto pass</button>
+          <button class="button secondary" data-action="stop_pass" disabled>Zastaviť pass</button>
+        </div>
+        <p id="consoleNotice" role="status" hidden></p>
+        <div class="console-plugins" id="consolePlugins" hidden><h3>Pluginy Reactor</h3><div id="pluginList"></div></div>
+        <p class="console-warning">Nevypínaj napájanie bežiacej konzoly ani v režime odpočinku. Zásuvka nenahrádza bezpečné vypnutie konzoly.</p>
+      </section>
       <section class="summary" aria-label="Prehľad">
         <article class="metric"><span class="metric-label">Zariadenia</span><strong id="total">—</strong><small>Pridané do hubu</small></article>
         <article class="metric"><span class="metric-label"><span class="dot green"></span> Zapnuté</span><strong id="onCount">—</strong><small>Potvrdený stav</small></article>

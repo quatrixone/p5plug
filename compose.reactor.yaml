@@ -1,0 +1,36 @@
+# Linux host networking preserves Reactor discovery/broadcast and LAN devices.
+# Run reactor setup interactively before starting the stack. See docs/reactor.md.
+services:
+  reactor:
+    build:
+      context: ./reactor
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - reactor-config:/home/reactor/.config/reactor
+    security_opt:
+      - no-new-privileges:true
+    command: ["run"]
+  plug-hub:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      PANDA_PASSWORD: "${PANDA_PASSWORD:?Set a strong password in .env}"
+      PANDA_PORT: "${PANDA_PORT:-8080}"
+      PANDA_BIND: "${PANDA_BIND:-0.0.0.0}"
+      P5_REACTOR_URL: "${P5_REACTOR_URL:-http://127.0.0.1:8091}"
+      P5_REACTOR_PASSWORD: "${P5_REACTOR_PASSWORD:?Set the Reactor web password in .env}"
+      P5_REACTOR_WEB_URL: "${P5_REACTOR_WEB_URL:-}"
+      P5_WAKER_URL: "${P5_WAKER_URL:-}"
+      P5_WAKER_USER: "${P5_WAKER_USER:-}"
+      P5_WAKER_PASSWORD: "${P5_WAKER_PASSWORD:-}"
+      P5_CONSOLE_KIND: "${P5_CONSOLE_KIND:-PS5}"
+    volumes:
+      - hub-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  reactor-config:
+  hub-data:
