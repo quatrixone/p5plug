@@ -127,3 +127,21 @@ class PS5Tests(unittest.TestCase):
                 self.ps5.action({"action": "manual_link", "account": bad})
         self.assertEqual(self.ps5.profile["manual_id"], "AAECAwQFBgc=")
         self.assertFalse(self.ps5.action({"action": "save", "ip": "10.0.0.128"})["manual_linked"])
+
+    @patch("app.ps5.time.sleep")
+    @patch("app.ps5.os.access", return_value=True)
+    @patch("app.ps5.subprocess.run")
+    @patch("app.ps5.PS5.pairing_elf")
+    def test_zero_console_id_uses_linked_account(self, elf, run, access, sleep):
+        elf.return_value = {"pin": "01234567", "account": "AAAAAAAAAAA="}
+        with self.assertRaisesRegex(ReactorError, "Neaktivovaný / Offline"):
+            self.ps5.action({"action": "auto_pair"})
+        run.assert_not_called()
+        self.ps5.action({"action": "manual_link", "account": "42"})
+        run.return_value.returncode = 0
+        run.return_value.stdout = json.dumps({
+            "ok": True, "regist_key": b"12345678".hex(), "rp_key": "ab" * 16
+        }).encode()
+        self.assertTrue(self.ps5.action({"action": "auto_pair"})["paired"])
+        self.assertEqual(run.call_args.kwargs["env"]["P5RP_ACCOUNT_ID"], self.ps5.account_id("42"))
+        self.assertEqual(run.call_args.kwargs["env"]["P5RP_PIN"], "01234567")

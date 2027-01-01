@@ -52,6 +52,18 @@ static void hex_out(const uint8_t *b, size_t n, char *out)
 	out[2 * n] = 0;
 }
 
+// Report only fixed categories. Never forward the console's raw log.
+static void regist_log(ChiakiLogLevel level, const char *msg, void *user)
+{
+    (void)level;
+    (void)user;
+    if(!strcmp(msg, "Regist search failed")) fputs("search\n", stderr);
+    else if(strstr(msg, "Reported Application Reason: 0x80108b02")) fputs("account\n", stderr);
+    else if(strstr(msg, "Reported Application Reason: 0x80108b09")) fputs("registration\n", stderr);
+    else if(strstr(msg, "Reported Application Reason: 0x80108b10")) fputs("busy\n", stderr);
+    else if(strstr(msg, "Regist received HTTP code")) fputs("refused\n", stderr);
+}
+
 static void regist_cb(ChiakiRegistEvent *event, void *user)
 {
 	(void)user;
@@ -120,7 +132,7 @@ static int regist_main(int argc, char **argv)
 	}
 	if(chiaki_lib_init() != CHIAKI_ERR_SUCCESS) { printf("{\"ok\":false,\"error\":\"library init failed\"}\n"); return 1; }
 	ChiakiLog log;
-	chiaki_log_init(&log, 0, NULL, NULL);
+	chiaki_log_init(&log, CHIAKI_LOG_ERROR, regist_log, NULL);
 	info.target = CHIAKI_TARGET_PS5_1;
 	info.host = host;
 	info.broadcast = false;

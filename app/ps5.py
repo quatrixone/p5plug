@@ -84,12 +84,25 @@ class PS5:
             raise ValueError("Zadaj osemmiestny kód z PS5.")
         ip = self.profile["ip"]
         self.stop()
-        result = subprocess.run([HELPER, "regist", "--host", ip], timeout=35,
-                                env={"P5RP_PIN": pin, "P5RP_ACCOUNT_ID": account},
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        response = json.loads(result.stdout)
-        if result.returncode or response.get("ok") is not True:
-            raise ReactorError("Párovanie zlyhalo. Skontroluj ID účtu, kód a otvorenú obrazovku párovania.")
+        for attempt in range(3):
+            result = subprocess.run([HELPER, "regist", "--host", ip], timeout=35,
+                                    env={"P5RP_PIN": pin, "P5RP_ACCOUNT_ID": account},
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            response = json.loads(result.stdout)
+            if not result.returncode and response.get("ok") is True:
+                break
+            reason = (result.stderr or b"").strip().split(b"\n")[-1]
+            if reason == b"search" and attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            messages = {
+                b"search": "PS5 neodpovedá na požiadavku párovania. Skontroluj Remote Play a UDP port 9295.",
+                b"account": "PS5 odmietla ID účtu. Skontroluj aktívneho používateľa a jeho PSN ID.",
+                b"registration": "PS5 odmietla registráciu. Skontroluj PIN a účet aktívneho používateľa.",
+                b"busy": "PS5 už používa Remote Play. Odpoj druhého klienta a skús to znova.",
+                b"refused": "PS5 odmietla registráciu. Skontroluj stav účtu a Remote Play.",
+            }
+            raise ReactorError(messages.get(reason, "Párovanie zlyhalo. Skontroluj účet a PIN."))
         key = bytes.fromhex(response["regist_key"]).decode("ascii")
         morning = response["rp_key"]
         if not re.fullmatch("[a-fA-F0-9]{1,16}", key) or not re.fullmatch("[a-fA-F0-9]{32}", morning):
@@ -171,7 +184,14 @@ class PS5:
             if action == "activate":
                 return
         pair = self.pairing_elf(PIN_ELF)
-        self.account_id(pair["account"])
+        # A local user without an account ID can still return a valid PIN.
+        if pair["account"] == "AAAAAAAAAAA=":
+            linked = self.selected_account(data)
+            if not linked:
+                raise ReactorError("PS5 nemá ID účtu. Prepoj účet PSN a vyber Neaktivovaný / Offline.", 409)
+            pair["account"] = self.account_id(linked)
+        else:
+            self.account_id(pair["account"])
         self.pending = (time.monotonic() + 110, pair)
         if action != "get_pin":
             time.sleep(1)
