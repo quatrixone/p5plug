@@ -17,10 +17,14 @@ Original Reactor plugins, automatic kernel-crash classification, and an Android 
 
 For keyboard-first Docker on an independently powered Linux device, use `compose.local.yaml` plus `compose.hid.yaml`.
 
+## Dashboard and login
+
+The Linux hub opens a login form for admin and PANDA_PASSWORD. The session expires after 12 hours or on logout or server restart. Basic and Bearer authentication remain available for API clients. MCU firmware uses browser authentication. The dashboard links to Remote Play, payloads, PlayStation controls, plugs and hub details. The two PS5 tabs require the Linux hub.
+
 ## PlayStation
 
 - Reactor status, Remote Play wake, rest mode, restart, automatic pass and plugin overview.
-- Pairing, macros and plugin configuration through the original Reactor UI.
+- [PS5 settings, pairing, wake, controller buttons and payload delivery](docs/remoteplay.md) in the Linux hub. The optional Chiaki helper runs locally.
 - Optional experimental native Linux Bluetooth Classic power-on, or the upstream separate classic ESP32 waker.
 - Local smart plugs as an independent feature; no automatic hard power cycling of the console.
 - Raspberry Pi and Docker can run the optional full upstream Reactor; ESP32-S2/S3 and Pico W/Pico 2 W have a local keyboard runtime and can optionally access Reactor through a Linux p5plug gateway.

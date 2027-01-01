@@ -16,10 +16,13 @@ with tempfile.TemporaryDirectory() as temp:
     try:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM","/usr/bin/chromium"),headless=True,args=["--no-sandbox"])
-            page=browser.new_page(viewport={"width":1280,"height":800},http_credentials={"username":"admin","password":"ui-demo-password"})
+            page=browser.new_page(viewport={"width":1280,"height":800})
             errors=[]
             page.on("pageerror",lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}")
+            page.locator('#loginForm input[name="password"]').fill("ui-demo-password")
+            page.locator("#loginForm button").click()
+            page.locator('[data-tab="devices"]').click()
             page.wait_for_function("document.querySelector('#onCount').textContent==='2'")
             if os.getenv("PANDA_SCREENSHOT"):page.screenshot(path=os.environ["PANDA_SCREENSHOT"],full_page=True)
             page.get_by_role("switch",name="Vypnúť Pracovný stôl").click()

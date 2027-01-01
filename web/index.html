@@ -9,15 +9,112 @@
   <script defer src="/app.js"></script>
 </head>
 <body>
-  <div class="shell">
+  <main id="loginPage" hidden>
+    <form id="loginForm" class="console-panel">
+      <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
+
+      <h1>Prihlásenie</h1>
+      <label>Meno<input name="username" autocomplete="username" required value="admin"></label>
+      <label>Heslo<input name="password" type="password" autocomplete="current-password" required></label>
+      <p id="loginError" role="alert"></p>
+      <button class="button primary">Prihlásiť sa</button>
+    </form>
+  </main>
+  <div class="shell" hidden>
     <aside class="sidebar">
       <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><strong>P5PLUG</strong><small>PLAYSTATION HUB</small></div></div>
-      <nav><a href="#console" class="selected"><span class="navmark">◈</span> PlayStation</a><a href="#devices"><span class="navmark">▦</span> Zásuvky</a><a href="#connection"><span class="navmark">◉</span> Hub</a></nav>
-      <div class="hub-panel" id="connection"><span class="led"></span><div><b id="hubName">Pripájanie</b><small id="hubPlatform">Lokálny hub</small></div></div>
+
+      <nav aria-label="Hlavná navigácia">
+        <a href="#dashboard" data-tab="dashboard">Dashboard</a>
+        <a href="#remoteplay" data-tab="remoteplay">Remote Play</a>
+        <a href="#payloads" data-tab="payloads">Payloady</a>
+        <a href="#console" data-tab="console">PlayStation</a>
+        <a href="#devices" data-tab="devices">Zásuvky</a>
+        <a href="#connection" data-tab="connection">Hub</a>
+      </nav>
+      <div class="hub-panel"><span class="led"></span><div><b id="hubName">Pripájanie</b><small id="hubPlatform">Lokálny hub</small></div></div>
+
+      <button id="logout" class="button secondary" hidden>Odhlásiť sa</button>
     </aside>
     <main>
-      <header class="topbar"><div><p class="eyebrow">PLAYSTATION / SMART HOME</p><h1>PlayStation Hub</h1><p class="subtitle">PS Reactor a lokálne ovládanie napájania.</p></div><div class="actions"><button id="refresh" class="button secondary" type="button">↻ Obnoviť</button><button id="add" class="button primary" type="button">＋ Pridať zásuvku</button></div></header>
-      <section class="console-panel" id="console" aria-label="Ovládanie PlayStation">
+      <header class="topbar">
+        <h1 id="pageTitle">Dashboard</h1>
+        <div class="actions">
+          <button id="refresh" class="button secondary" type="button">↻ Obnoviť</button>
+          <button id="add" class="button primary" type="button" hidden>＋ Pridať zásuvku</button>
+        </div>
+      </header>
+      <section id="dashboard" data-page>
+        <div class="overview">
+          <article class="console-panel">
+            <h2 id="overviewTitle">PlayStation</h2>
+            <p id="overviewState" class="subtitle"></p>
+            <div class="console-actions">
+              <a class="button primary" id="overviewRemote" href="#remoteplay" hidden>Remote Play</a>
+              <a class="button secondary" href="#console">Ovládanie</a>
+              <a class="button secondary" id="overviewPayload" href="#payloads" hidden>Payloady</a>
+            </div>
+          </article>
+          <article class="console-panel">
+            <h2>Zásuvky</h2>
+            <p id="lastUpdate" class="subtitle">Čakám na načítanie</p>
+            <div class="console-actions"><a class="button secondary" href="#devices">Zobraziť zásuvky</a></div>
+          </article>
+        </div>
+        <section class="summary" aria-label="Prehľad">
+        <article class="metric"><span class="metric-label">Zariadenia</span><strong id="total">—</strong><small>Pridané do hubu</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot green"></span> Zapnuté</span><strong id="onCount">—</strong><small>Potvrdený stav</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot gray"></span> Vypnuté</span><strong id="offCount">—</strong><small>Potvrdený stav</small></article>
+        <article class="metric"><span class="metric-label"><span class="dot orange"></span> Nedostupné</span><strong id="unknownCount">—</strong><small>Bez potvrdenia</small></article>
+      </section>
+
+      </section>
+      <section id="ps5" hidden>
+        <p id="ps5State" class="subtitle"></p>
+        <p id="ps5Notice" role="status"></p>
+        <fieldset id="ps5Controls">
+          <section id="remoteplay" data-page hidden>
+            <div class="console-panel">
+              <h2>Nastavenia PS5</h2>
+              <form id="ps5Settings" class="form-grid">
+              <label>IP adresa PS5<input id="ps5Ip" required maxlength="15" placeholder="192.168.1.50"></label>
+              <button class="button secondary">Uložiť adresu</button>
+            </form>
+
+            </div>
+            <div class="console-panel">
+              <h2>Párovanie</h2>
+              <form id="ps5Pair" class="form-grid">
+              <p class="wide help">Na PS5 otvor Nastavenia → Systém → Remote Play. Povoľ Remote Play a vyber Spárovať zariadenie. Nechaj kód na obrazovke.</p>
+              <label>ID účtu PSN<input id="ps5Account" required maxlength="20" placeholder="Číslo alebo Base64" autocomplete="off"></label>
+              <label>Kód z PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off"></label>
+              <button class="button primary wide">Spárovať PS5</button>
+            </form>
+
+            </div>
+            <div class="console-panel">
+              <h2>Ovládač</h2>
+              <div class="console-actions">
+              <button class="button secondary" data-ps5="wake">Prebudiť PS5</button>
+              <button class="button secondary" data-ps5="connect">Pripojiť ovládač</button>
+              <button class="button secondary" data-ps5="stop">Odpojiť</button>
+            </div>
+            <div id="ps5Pad" hidden><div class="console-actions" id="ps5Buttons"></div></div>
+
+            </div>
+          </section>
+          <section id="payloads" data-page hidden class="console-panel">
+            <h2>Odoslať súbor na PS5</h2>
+            <form id="ps5Payload" class="form-grid">
+              <label>Payload pre PS5 (.elf alebo .bin)<input id="ps5File" type="file" accept=".elf,.bin" required></label>
+              <button class="button primary">Odoslať payload</button>
+              <p class="help wide">Na konzole musí bežať prijímač payloadov na porte 9021.</p>
+            </form>
+
+          </section>
+        </fieldset>
+      </section>
+      <section class="console-panel" id="console" data-page hidden aria-label="Ovládanie PlayStation">
         <div class="console-head">
           <div class="console-title"><span class="console-icon" aria-hidden="true">⌁</span><div><h2 id="consoleTitle">PlayStation</h2><p id="consoleState">Pripájanie k PS Reactor…</p></div></div>
           <a class="button secondary" id="reactorLink" target="_blank" rel="noopener noreferrer" hidden>Otvoriť PS Reactor ↗</a>
@@ -54,19 +151,20 @@
         <div class="console-plugins" id="consolePlugins" hidden><h3>Pluginy Reactor</h3><div id="pluginList"></div></div>
         <p class="console-warning">Nevypínaj napájanie bežiacej konzoly ani v režime odpočinku. Zásuvka nenahrádza bezpečné vypnutie konzoly.</p>
       </section>
-      <section class="summary" aria-label="Prehľad">
-        <article class="metric"><span class="metric-label">Zariadenia</span><strong id="total">—</strong><small>Pridané do hubu</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot green"></span> Zapnuté</span><strong id="onCount">—</strong><small>Potvrdený stav</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot gray"></span> Vypnuté</span><strong id="offCount">—</strong><small>Potvrdený stav</small></article>
-        <article class="metric"><span class="metric-label"><span class="dot orange"></span> Nedostupné</span><strong id="unknownCount">—</strong><small>Bez potvrdenia</small></article>
-      </section>
-      <section id="devices" aria-label="Zoznam zásuviek">
-        <div class="section-head"><div><h2>Zásuvky</h2><p id="lastUpdate">Čakám na načítanie</p></div><div class="filters"><label for="filter" class="sr-only">Filtrovať stav</label><select id="filter"><option value="all">Všetky zariadenia</option><option value="on">Zapnuté</option><option value="off">Vypnuté</option><option value="unknown">Nedostupné</option></select></div></div>
+
+      <section id="devices" data-page hidden aria-label="Zoznam zásuviek">
+        <div class="section-head"><h2>Zariadenia</h2><div class="filters"><label for="filter" class="sr-only">Filtrovať stav</label><select id="filter"><option value="all">Všetky zariadenia</option><option value="on">Zapnuté</option><option value="off">Vypnuté</option><option value="unknown">Nedostupné</option></select></div></div>
         <p id="notice" role="status" hidden></p>
         <div id="grid" class="grid" aria-live="polite"></div>
         <div id="empty" class="empty" hidden><div class="plug-icon" aria-hidden="true"></div><h3>Zatiaľ tu nemáš zásuvky</h3><p>Pridaj zásuvku podľa IP adresy alebo si vytvor testovaciu simuláciu.</p><button class="button primary" id="emptyAdd">＋ Pridať zariadenie</button></div>
       </section>
-      <footer>Lokálne ovládanie · Bez povinného cloudového pripojenia</footer>
+
+      <section id="connection" data-page hidden class="console-panel">
+        <h2 id="hubDetails">Lokálny hub</h2>
+        <p id="hubAddress" class="subtitle"></p>
+        <p id="hubConnectors"></p>
+        <p id="hubLimit"></p>
+      </section>
     </main>
   </div>
   <dialog id="dialog">

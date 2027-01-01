@@ -1,0 +1,158 @@
+"""Local PS5 profile, Chiaki controller and independent payload delivery."""
+import base64
+import ipaddress
+import json
+import os
+import re
+import select
+import socket
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+
+from app.reactor import ReactorError
+
+HELPER = Path(__file__).resolve().parents[1] / "remoteplay/build/p5pad"
+BUTTONS = set("ps cross circle square triangle up down left right options share l1 r1".split())
+MAX_PAYLOAD = 16 * 1024 * 1024
+
+
+class PS5:
+    def __init__(self, path):
+        self.path = path
+        self.lock = threading.Lock()
+        self.pad = None
+        self.profile = json.loads(path.read_text()) if path.exists() else {}
+
+    def status(self):
+        return {"ip": self.profile.get("ip", ""), "paired": "key" in self.profile,
+                "ready": os.access(HELPER, os.X_OK),
+                "connected": self.pad is not None and self.pad.poll() is None}
+
+    def save(self, profile):
+        with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as f:
+            f.write(json.dumps(profile).encode())
+        os.replace(f.name, self.path)
+        self.profile = profile
+
+    def stop(self):
+        if self.pad:
+            self.pad.stdin.close()
+            try:
+                self.pad.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                self.pad.kill()
+                self.pad.wait()
+            self.pad.stdout.close()
+            self.pad = None
+
+    def pair(self, data):
+        account, pin = data.get("account"), data.get("pin")
+        if not isinstance(pin, str) or not re.fullmatch("[0-9]{8}", pin):
+            raise ValueError("Zadaj osemmiestny kód z PS5.")
+        if not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,20}|[A-Za-z0-9+/]{11}=", account):
+            raise ValueError("Zadaj číselné ID účtu PSN alebo Base64.")
+        if account.isdigit() and int(account) >= 2**64:
+            raise ValueError("Neplatné ID účtu PSN.")
+        if not account.isdigit() and len(base64.b64decode(account)) != 8:
+            raise ValueError("Neplatné ID účtu PSN.")
+        ip = self.profile["ip"]
+        self.stop()
+        result = subprocess.run([HELPER, "regist", "--host", ip], timeout=35,
+                                env={"P5RP_PIN": pin, "P5RP_ACCOUNT_ID": account},
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        response = json.loads(result.stdout)
+        if result.returncode or response.get("ok") is not True:
+            raise ReactorError("Párovanie zlyhalo. Skontroluj ID účtu, kód a otvorenú obrazovku párovania.")
+        key = bytes.fromhex(response["regist_key"]).decode("ascii")
+        morning = response["rp_key"]
+        if not re.fullmatch("[a-fA-F0-9]{1,16}", key) or not re.fullmatch("[a-fA-F0-9]{32}", morning):
+            raise ReactorError("Neplatná odpoveď PS5.")
+        self.save({"ip": ip, "key": key, "morning": morning})
+
+    def wake(self):
+        credential = int(self.profile["key"], 16)
+        message = ("WAKEUP * HTTP/1.1\nclient-type:vr\nauth-type:R\nmodel:w\napp-type:r\n"
+                   f"user-credential:{credential}\ndevice-discovery-protocol-version:00030010\n")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.sendto(message.encode(), (self.profile["ip"], 9302))
+
+    def expect(self, value, timeout):
+        if not select.select([self.pad.stdout], [], [], timeout)[0] or self.pad.stdout.readline() != value:
+            self.stop()
+            raise ReactorError("Remote Play sa prerušilo alebo PS5 neodpovedala.")
+
+    def action(self, data):
+        action = data.get("action")
+        if action == "save":
+            ip = ipaddress.IPv4Address(str(data.get("ip", "")))
+            if not any(ip in ipaddress.IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+                raise ValueError("Zadaj lokálnu IPv4 adresu PS5.")
+            if str(ip) != self.profile.get("ip"):
+                self.stop()
+                self.save({"ip": str(ip)})
+        elif action == "stop":
+            self.stop()
+        elif action not in ("pair", "wake", "connect", "tap"):
+            raise ValueError("Neznáma akcia PS5.")
+        elif not self.profile:
+            raise ReactorError("Najprv ulož IP adresu PS5.", 409)
+        elif not self.status()["ready"]:
+            raise ReactorError("Klient Chiaki ešte nie je dostupný.", 503)
+        elif action == "pair":
+            self.pair(data)
+        elif "key" not in self.profile:
+            raise ReactorError("Najprv spáruj PS5.", 409)
+        elif action == "wake":
+            self.wake()
+        elif action == "connect":
+            if not self.status()["connected"]:
+                self.stop()
+                self.pad = subprocess.Popen([HELPER, "--host", self.profile["ip"]],
+                    env={"P5RP_REGIST_KEY": self.profile["key"], "P5RP_MORNING": self.profile["morning"]},
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                self.expect(b"ready\n", 30)
+        else:
+            button = data.get("button")
+            if not isinstance(button, str) or button not in BUTTONS:
+                raise ValueError("Neplatné tlačidlo.")
+            if not self.status()["connected"]:
+                raise ReactorError("Najprv pripoj ovládač.", 409)
+            self.pad.stdin.write((button + "\n").encode())
+            self.pad.stdin.flush()
+            self.expect(b"sent\n", 3)
+        return self.status()
+
+    def payload(self, stream, size):
+        if not self.profile:
+            raise ReactorError("Najprv ulož IP adresu PS5.", 409)
+        if not 0 < size <= MAX_PAYLOAD:
+            raise ValueError("Súbor musí mať najviac 16 MiB.")
+        data = stream.read(size)
+        if len(data) != size:
+            raise ValueError("Neúplný súbor.")
+        with socket.create_connection((self.profile["ip"], 9021), timeout=12) as sock:
+            sock.sendall(data)
+            sock.shutdown(socket.SHUT_WR)
+        return {"bytes_sent": size}
+
+    def request(self, handler, upload):
+        if not self.lock.acquire(blocking=False):
+            raise ReactorError("Prebieha iná operácia PS5.", 409)
+        try:
+            if upload:
+                if handler.headers.get("Content-Type") != "application/octet-stream":
+                    raise ValueError("Očakávam binárny súbor.")
+                handler.connection.settimeout(30)
+                return self.payload(handler.rfile, int(handler.headers.get("Content-Length", "0")))
+            data = handler.body()
+            if not isinstance(data, dict):
+                raise ValueError("Očakávam JSON objekt.")
+            return self.action(data)
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError, KeyError, UnicodeError):
+            if not upload:
+                self.stop()
+            raise ReactorError("PS5 alebo klient neodpovedá. Skontroluj pripojenie a dostupnosť služby.") from None
+        finally:
+            self.lock.release()

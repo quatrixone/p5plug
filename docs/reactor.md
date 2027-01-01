@@ -1,6 +1,6 @@
 # PlayStation: PS Reactor Core + p5plug
 
-**PS Reactor Core is the main PlayStation engine.** p5plug is a lightweight control layer that adds local smart plug management. It does not implement its own Remote Play protocol.
+PS Reactor Core is an optional engine for macros and plugins. See [local PS5 control](remoteplay.md) for the separate p5plug integration.
 
 - Official upstream: https://gitlab.com/psreactor/core
 - Reactor is licensed under GNU AGPLv3; its source is not copied into p5plug.

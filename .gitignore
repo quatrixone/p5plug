@@ -5,3 +5,5 @@ __pycache__/
 firmware/PlugHub/secrets.h
 firmware/PlugHub/web_assets.h
 firmware/build/
+
+remoteplay/build/

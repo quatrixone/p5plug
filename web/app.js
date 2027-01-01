@@ -8,6 +8,7 @@ async function api(path,method='GET',body){
   if(body!==undefined){init.headers['Content-Type']='application/json';init.body=JSON.stringify(body);}
   const response=await fetch(path,init); let v;
   try{v=await response.json();}catch{throw new Error('Hub nevrátil platný JSON.');}
+  if(response.status===401&&path!=='/api/login')showLogin();
   if(!response.ok){const e=new Error(v.error||'Chyba hubu');e.state=v;throw e;}return v;
 }
 function notice(message=''){const el=$('notice');el.textContent=message;el.hidden=!message;}
@@ -126,14 +127,16 @@ function consoleNotice(message=''){
 function renderConsole(){
   const s=consoleStatus||{};
   $('consoleTitle').textContent=s.console_kind||'PlayStation';
-  $('consoleState').textContent=s.available?'PS Reactor pripojený · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor nedostupný'):'PS Reactor nie je nakonfigurovaný. Pozri docs/reactor.md.';
+  $('overviewTitle').textContent=$('consoleTitle').textContent;
+  $('consoleState').textContent=s.available?'PS Reactor pripojený · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor nedostupný'):'PS Reactor nie je nastavený.';
   const hid=s.hid||{};
   $('hidControls').hidden=!hid.enabled;
-  if(!s.available&&hid.enabled)$('consoleState').textContent=hid.available?'Lokálna USB klávesnica · bez Remote Play':'USB klávesnica nedostupná';
+  if(!s.available&&hid.enabled)$('consoleState').textContent=hid.available?'USB klávesnica pripravená':'USB klávesnica nedostupná';
   if(s.bt_status&&s.bt_status!=='ready'){
     const labels={working:'Bluetooth: prebieha',page_sent:'Bluetooth: požiadavka odoslaná',error:'Bluetooth: chyba',restore_failed:'Bluetooth: skontrolovať adaptér',unavailable:'Bluetooth: nedostupný'};
     $('consoleState').textContent+=' · '+(labels[s.bt_status]||'Bluetooth');
   }
+  if(!ps5Status)$('overviewState').textContent=$('consoleState').textContent;
   $('consoleInfo').hidden=!s.available;
   $('reactorVersion').textContent=displayValue(s.version);
   $('autoPass').textContent=s.auto_pass===true?'Zapnutý':s.auto_pass===false?'Pozastavený':'—';
@@ -160,6 +163,9 @@ async function refreshConsole(){
   try{consoleStatus=await api('/api/console');}
   catch(e){consoleStatus={...consoleStatus,available:false,enabled:true,hid:{...consoleStatus?.hid,available:false},bt_waker:false,error:e.message};}
   finally{consoleLoading=false;renderConsole();}
+  if(ps5Status&&!$('ps5Controls').disabled){
+    try{showPS5(await api('/api/ps5'));}catch(e){$('ps5Notice').textContent=e.message;}
+  }
 }
 async function consoleAction(action){
   if(consoleBusy||consoleLoading)return;
@@ -175,9 +181,124 @@ async function consoleAction(action){
   finally{consoleBusy=false;renderConsole();await refreshConsole();}
 }
 for(const b of consoleButtons)b.onclick=()=>consoleAction(b.dataset.action);
+let ps5Status;
+function showPS5(status){
+  ps5Status=status;
+  $('overviewState').textContent=$('ps5State').textContent;
+  $('ps5State').textContent=[status.ip||'Zadaj adresu PS5',status.paired?'Spárovaná':'Čaká na párovanie',
+    status.connected?'Ovládač pripojený':status.ready?'Ovládač odpojený':'Klient Chiaki sa pripravuje'].join(' · ');
+  $('ps5Pair').querySelector('button').disabled=!status.ready||!status.ip;
+  $('ps5Payload').querySelector('button').disabled=!status.ip;
+  $('ps5Pad').hidden=!status.connected;
+  for(const b of document.querySelectorAll('[data-ps5]')){
+    b.disabled=b.dataset.ps5==='stop'?!status.connected:!status.paired||!status.ready||status.connected;
+  }
+}
+async function ps5Action(body,file){
+  const controls=$('ps5Controls'),notice=$('ps5Notice');
+  if(controls.disabled)return;
+  controls.disabled=true;
+  notice.textContent='Čakám na odpoveď…';
+  try{
+    if(file){
+      const response=await fetch('/api/ps5/payload',{method:'POST',headers:{'X-Panda-Request':'1','Content-Type':'application/octet-stream'},body:file});
+      if(response.status===401)showLogin();
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error);
+      notice.textContent='Odoslané: '+result.bytes_sent+' B. Spustenie over na PS5.';
+      $('ps5File').value='';
+    }else{
+      showPS5(await api('/api/ps5','POST',body));
+      notice.textContent=({save:'Adresa uložená.',pair:'PS5 spárovaná.',wake:'Požiadavka na prebudenie odoslaná.',connect:'Ovládač pripojený.',stop:'Ovládač odpojený.',tap:'Tlačidlo odoslané.'})[body.action];
+    }
+  }catch(e){
+    notice.textContent=e.message;
+    try{showPS5(await api('/api/ps5'));}catch{}
+  }finally{controls.disabled=false;}
+}
+$('ps5Settings').onsubmit=e=>{
+  e.preventDefault();
+  if(ps5Status.paired&&ps5Status.ip!==$('ps5Ip').value&&!confirm('Zmena IP odstráni uložené párovanie. Pokračovať?'))return;
+  ps5Action({action:'save',ip:$('ps5Ip').value});
+};
+$('ps5Pair').onsubmit=e=>{
+  e.preventDefault();
+  ps5Action({action:'pair',account:$('ps5Account').value.trim(),pin:$('ps5Pin').value});
+  $('ps5Pin').value='';
+};
+$('ps5Payload').onsubmit=e=>{
+  e.preventDefault();
+  const file=$('ps5File').files[0];
+  if(!/\.(elf|bin)$/i.test(file.name)||file.size>16777216||!file.size){
+    $('ps5Notice').textContent='Vyber súbor .elf alebo .bin do 16 MiB.';
+    return;
+  }
+  if(confirm('Odoslať '+file.name+' na '+ps5Status.ip+'?'))ps5Action(null,file);
+};
+for(const b of document.querySelectorAll('[data-ps5]'))b.onclick=()=>ps5Action({action:b.dataset.ps5});
+for(const [button,label] of Object.entries({ps:'PS',up:'↑',down:'↓',left:'←',right:'→',cross:'✕',circle:'○',triangle:'△',square:'□',options:'Options',share:'Create',l1:'L1',r1:'R1'})){
+  const b=document.createElement('button');
+  b.className='button secondary';
+  b.textContent=label;
+  b.onclick=()=>ps5Action({action:'tap',button});
+  $('ps5Buttons').append(b);
+}
 async function start(){
   $('add').disabled=$('emptyAdd').disabled=true;
-  try{const info=await api('/api/info');supported=info.providers;platform=info.platform;$('hubName').textContent='Hub online';$('hubPlatform').textContent=platform;document.querySelector('.led').classList.add('online');for(const p of supported){const o=document.createElement('option');o.value=p;o.textContent=labels[p]||p;$('provider').append(o);}$('provider').value=supported.includes('tuya')?'tuya':supported[0];$('add').disabled=$('emptyAdd').disabled=false;await refreshConsole();await refresh();}
-  catch(e){$('hubName').textContent='Hub nedostupný';notice(e.message);}
+  try{const info=await api('/api/info');supported=info.providers;platform=info.platform;
+    $('loginPage').hidden=true;
+    document.querySelector('.shell').hidden=false;
+    $('logout').hidden=!info.login;
+    $('hubDetails').textContent=info.name+' · '+platform;
+    $('hubAddress').textContent=location.host;
+    $('hubConnectors').textContent='Konektory · '+supported.map(p=>labels[p]||p).join(', ');
+    $('hubLimit').textContent='Kapacita · '+info.limit+' zariadení';
+    if(info.ps5){showPS5(info.ps5);$('ps5Ip').value=info.ps5.ip;}
+    for(const id of ['remoteplay','payloads'])document.querySelector('[data-tab='+id+']').hidden=!info.ps5;
+    $('overviewRemote').hidden=$('overviewPayload').hidden=!info.ps5;
+    selectPage();
+    $('hubName').textContent='Hub online';$('hubPlatform').textContent=platform;document.querySelector('.led').classList.add('online');for(const p of supported){const o=document.createElement('option');o.value=p;o.textContent=labels[p]||p;$('provider').append(o);}$('provider').value=supported.includes('tuya')?'tuya':supported[0];$('add').disabled=$('emptyAdd').disabled=false;await refreshConsole();await refresh();}
+  catch(e){if($('loginPage').hidden){document.querySelector('.shell').hidden=false;$('hubName').textContent='Hub nedostupný';notice(e.message);}}
 }
-start();setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!refreshing&&!busy.size)refreshConsole();},10000);setInterval(()=>{if(!document.hidden&&!$('dialog').open&&!busy.size)refresh();},20000);
+const tabs=[...document.querySelectorAll('[data-tab]')];
+function selectPage(){
+  const tab=tabs.find(item=>!item.hidden&&item.hash===location.hash)||tabs[0];
+  const id=tab.dataset.tab;
+  for(const item of tabs){
+    item.classList.toggle('selected',item===tab);
+    if(item===tab)item.setAttribute('aria-current','page');
+    else item.removeAttribute('aria-current');
+  }
+  for(const panel of document.querySelectorAll('[data-page]'))panel.hidden=panel.id!==id;
+  $('ps5').hidden=!['remoteplay','payloads'].includes(id);
+  $('pageTitle').textContent=tab.textContent;
+  $('add').hidden=id!=='devices';
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',selectPage);
+function showLogin(){
+  document.querySelector('.shell').hidden=true;
+  $('loginPage').hidden=false;
+  $('loginForm').elements.password.focus();
+}
+$('loginForm').onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.target,button=form.querySelector('button');
+  button.disabled=true;
+  $('loginError').textContent='';
+  try{
+    await api('/api/login','POST',Object.fromEntries(new FormData(form)));
+    location.reload();
+  }catch(error){
+    $('loginError').textContent=error.message;
+    form.elements.password.value='';
+    form.elements.password.focus();
+  }finally{button.disabled=false;}
+};
+$('logout').onclick=async()=>{
+  try{
+    await api('/api/logout','POST',{});
+    location.replace('/');
+  }catch(error){notice(error.message);}
+};
+start();setInterval(()=>{if(!document.querySelector('.shell').hidden&&!document.hidden&&!$('dialog').open&&!refreshing&&!busy.size)refreshConsole();},10000);setInterval(()=>{if(!document.querySelector('.shell').hidden&&!document.hidden&&!$('dialog').open&&!busy.size)refresh();},20000);

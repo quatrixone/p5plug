@@ -6,6 +6,9 @@ import json
 import logging
 import os
 import re
+import secrets
+import time
+from http.cookies import CookieError, SimpleCookie
 import threading
 import urllib.error
 import urllib.parse
@@ -13,6 +16,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from app.ps5 import PS5
 from app.reactor import ReactorClient, ReactorError
 from app.matter import MatterClient, MatterError, node_id, endpoint_id
 
@@ -248,7 +252,10 @@ class HubServer(ThreadingHTTPServer):
     daemon_threads=True
     def __init__(self,address,store,password,reactor=None,matter=None):
         self.store=store
+        self.ps5=PS5(store.path.parent/"ps5.json")
         self.password=password
+        self.sessions={}
+        self.session_lock=threading.Lock()
         self.reactor=reactor if reactor is not None else ReactorClient()
         self.matter=matter if matter is not None else MatterClient()
         self.matter_lock=threading.Lock()
@@ -278,7 +285,37 @@ class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         got=self.headers.get("Authorization","").encode()
         raw=("admin:"+self.server.password).encode()
-        return any(hmac.compare_digest(got,v) for v in [b"Basic "+base64.b64encode(raw),b"Bearer "+self.server.password.encode()])
+        if got:
+            return any(hmac.compare_digest(got,v) for v in [b"Basic "+base64.b64encode(raw),b"Bearer "+self.server.password.encode()])
+        with self.server.session_lock:
+            return self.server.sessions.get(self.session_token(),0)>time.monotonic()
+
+    def session_token(self):
+        try:
+            token=SimpleCookie(self.headers.get("Cookie","")).get("p5session")
+        except CookieError:
+            return ""
+        return token.value if token else ""
+
+    def login(self):
+        data=self.body()
+        if not isinstance(data,dict) or data.get("username")!="admin" or not isinstance(data.get("password"),str) or not hmac.compare_digest(data["password"].encode(),self.server.password.encode()):
+            self.reply(401,{"error":"Nesprávne meno alebo heslo."})
+            return
+        token=secrets.token_urlsafe(32)
+        now=time.monotonic()
+        with self.server.session_lock:
+            sessions=self.server.sessions
+            for key,expiry in list(sessions.items()):
+                if expiry<=now or key==self.session_token():
+                    del sessions[key]
+            sessions[token]=now+43200
+        self.reply(200,{"ok":True},extra={"Set-Cookie":f"p5session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200"})
+
+    def logout(self):
+        with self.server.session_lock:
+            self.server.sessions.pop(self.session_token(),None)
+        self.reply(200,{"ok":True},extra={"Set-Cookie":"p5session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"})
     def body(self):
         if self.headers.get("Content-Type","").split(";")[0]!="application/json":
             raise ValueError("Použi application/json.")
@@ -287,8 +324,23 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n))
     def handle_route(self):
         path=urllib.parse.urlsplit(self.path).path
+        if self.command=="GET":
+            files={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
+            if path in files:
+                name,mime=files[path]
+                self.reply(200,(WEB/name).read_bytes(),mime)
+                return
+        if path in ("/api/login","/api/logout") and self.command=="POST":
+            if self.headers.get("X-Panda-Request")!="1":
+                self.reply(403,{"error":"Chýba X-Panda-Request."})
+                return
+            if path=="/api/login":
+                self.login()
+            else:
+                self.logout()
+            return
         if not self.authorized():
-            self.reply(401,{"error":"Vyžaduje sa prihlásenie."},extra={"WWW-Authenticate":'Basic realm="p5plug"'});return
+            self.reply(401,{"error":"Vyžaduje sa prihlásenie."});return
         if self.command != "GET" and self.headers.get("X-Panda-Request")!="1":
             self.reply(403,{"error":"Chýba X-Panda-Request."});return
         store=self.server.store
@@ -304,6 +356,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(201,result)
             finally:self.server.matter_lock.release()
             return
+        if path in ("/api/ps5","/api/ps5/payload") and self.command=="POST":
+            self.reply(200,self.server.ps5.request(self,path.endswith("/payload")));return
+        if path=="/api/ps5" and self.command=="GET":
+            self.reply(200,self.server.ps5.status());return
         if path=="/api/console" and self.command=="GET":
             self.reply(200,self.server.reactor.status());return
         if path=="/api/console/action" and self.command=="POST":
@@ -311,11 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data,dict):raise ValueError("Očakávaný JSON objekt.")
             self.reply(202,self.server.reactor.action(data.get("action"),data.get("steps")));return
         if self.command=="GET":
-            files={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
-            if path in files:
-                name,mime=files[path];self.reply(200,(WEB/name).read_bytes(),mime);return
             if path=="/api/info":
-                self.reply(200,{"name":"p5plug","platform":"Linux / Docker","providers":[p for p in PROVIDERS if p!="matter" or self.server.matter.enabled],"limit":MAX_DEVICES});return
+                self.reply(200,{"name":"p5plug","login":True,"ps5":self.server.ps5.status(),"platform":"Linux / Docker","providers":[p for p in PROVIDERS if p!="matter" or self.server.matter.enabled],"limit":MAX_DEVICES});return
             if path=="/api/devices":
                 self.reply(200,store.list());return
         if path=="/api/devices" and self.command=="POST":
@@ -371,7 +424,9 @@ def main():
     LOG.info("p5plug na porte %s",address[1])
     try: hub.serve_forever()
     except KeyboardInterrupt: pass
-    finally: hub.server_close()
+    finally:
+        hub.server_close()
+        hub.ps5.stop()
 
 if __name__=="__main__":
     main()
