@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.ps5 import PS5
+from app.reactor import ReactorError
 
 
 class PS5Tests(unittest.TestCase):
@@ -39,3 +40,37 @@ class PS5Tests(unittest.TestCase):
         self.assertEqual(self.ps5.payload(io.BytesIO(b"abc"), 3), {"bytes_sent": 3})
         connect.assert_called_once_with(("10.0.0.127", 9021), timeout=12)
         connect.return_value.__enter__.return_value.sendall.assert_called_once_with(b"abc")
+
+    @patch("app.ps5.time.sleep")
+    @patch("app.ps5.os.access", return_value=True)
+    @patch("app.ps5.subprocess.run")
+    @patch("app.ps5.socket.create_connection")
+    def test_auto_pair_uses_console_account_and_keeps_pin_private(self, connect, run, access, sleep):
+        elf = self.path.with_suffix(".elf")
+        elf.write_bytes(b"test elf")
+        sock = connect.return_value.__enter__.return_value
+        sock.recv.side_effect = [b"Pin code: 0123 4567\nUser: Demo\nAccount ",
+                                 b"ID: AAECAwQFBgc=\n"]
+        run.return_value.returncode = 0
+        run.return_value.stdout = json.dumps({
+            "ok": True, "regist_key": b"12345678".hex(), "rp_key": "ab" * 16
+        }).encode()
+        with patch("app.ps5.PIN_ELF", elf):
+            status = self.ps5.action({"action": "auto_pair"})
+        self.assertTrue(status["paired"])
+        self.assertEqual(run.call_args.kwargs["env"]["P5RP_PIN"], "01234567")
+        self.assertEqual(run.call_args.kwargs["env"]["P5RP_ACCOUNT_ID"], "AAECAwQFBgc=")
+        self.assertNotIn("01234567", json.dumps(status))
+        self.assertNotIn("AAECAwQFBgc=", self.path.read_text())
+        sock.sendall.assert_called_once_with(b"test elf")
+
+    @patch("app.ps5.os.access", return_value=True)
+    @patch("app.ps5.socket.create_connection")
+    def test_pin_without_account_never_registers(self, connect, access):
+        elf = self.path.with_suffix(".elf")
+        elf.write_bytes(b"test elf")
+        connect.return_value.__enter__.return_value.recv.side_effect = [b"Pin code: 0123 4567\n", b""]
+        with patch("app.ps5.PIN_ELF", elf), patch("app.ps5.subprocess.run") as run:
+            with self.assertRaises(ReactorError):
+                self.ps5.action({"action": "auto_pair"})
+            run.assert_not_called()

@@ -1,6 +1,8 @@
 """Local PS5 profile, Chiaki controller and independent payload delivery."""
 import base64
+import ftplib
 import ipaddress
+import io
 import json
 import os
 import re
@@ -9,11 +11,15 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from app.reactor import ReactorError
 
-HELPER = Path(__file__).resolve().parents[1] / "remoteplay/build/p5pad"
+REMOTE = Path(__file__).resolve().parents[1] / "remoteplay"
+HELPER = REMOTE / "build/p5pad"
+PIN_ELF = REMOTE / "rp-get-pin.elf"
+ACTIVATE_ELF = REMOTE / "offact.elf"
 BUTTONS = set("ps cross circle square triangle up down left right options share l1 r1".split())
 MAX_PAYLOAD = 16 * 1024 * 1024
 
@@ -23,14 +29,18 @@ class PS5:
         self.path = path
         self.lock = threading.Lock()
         self.pad = None
+        self.pending = None
         self.profile = json.loads(path.read_text()) if path.exists() else {}
 
     def status(self):
         return {"ip": self.profile.get("ip", ""), "paired": "key" in self.profile,
                 "ready": os.access(HELPER, os.X_OK),
+                "pin_elf": PIN_ELF.is_file(), "activate_elf": ACTIVATE_ELF.is_file(),
+                "pin_ready": bool(self.pending and time.monotonic() < self.pending[0]),
                 "connected": self.pad is not None and self.pad.poll() is None}
 
     def save(self, profile):
+        self.pending = None
         with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as f:
             f.write(json.dumps(profile).encode())
         os.replace(f.name, self.path)
@@ -47,16 +57,21 @@ class PS5:
             self.pad.stdout.close()
             self.pad = None
 
-    def pair(self, data):
-        account, pin = data.get("account"), data.get("pin")
-        if not isinstance(pin, str) or not re.fullmatch("[0-9]{8}", pin):
-            raise ValueError("Zadaj osemmiestny kód z PS5.")
+    @staticmethod
+    def account_id(account):
         if not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,20}|[A-Za-z0-9+/]{11}=", account):
             raise ValueError("Zadaj číselné ID účtu PSN alebo Base64.")
         if account.isdigit() and int(account) >= 2**64:
             raise ValueError("Neplatné ID účtu PSN.")
-        if not account.isdigit() and len(base64.b64decode(account)) != 8:
-            raise ValueError("Neplatné ID účtu PSN.")
+        raw = int(account).to_bytes(8, "little") if account.isdigit() else base64.b64decode(account)
+        if not any(raw):
+            raise ValueError("ID účtu PSN nesmie byť nulové.")
+        return base64.b64encode(raw).decode("ascii")
+
+    def pair(self, data):
+        account, pin = self.account_id(data.get("account")), data.get("pin")
+        if not isinstance(pin, str) or not re.fullmatch("[0-9]{8}", pin):
+            raise ValueError("Zadaj osemmiestny kód z PS5.")
         ip = self.profile["ip"]
         self.stop()
         result = subprocess.run([HELPER, "regist", "--host", ip], timeout=35,
@@ -70,6 +85,87 @@ class PS5:
         if not re.fullmatch("[a-fA-F0-9]{1,16}", key) or not re.fullmatch("[a-fA-F0-9]{32}", morning):
             raise ReactorError("Neplatná odpoveď PS5.")
         self.save({"ip": ip, "key": key, "morning": morning})
+
+    def pairing_elf(self, file):
+        if not file.is_file():
+            raise ReactorError(f"Chýba {file.name} na hube.", 503)
+        try:
+            with socket.create_connection((self.profile["ip"], 9021), timeout=5) as sock:
+                sock.sendall(file.read_bytes())
+                sock.shutdown(socket.SHUT_WR)
+                deadline = time.monotonic() + 45
+                output = bytearray()
+                while len(output) < 65536 and time.monotonic() < deadline:
+                    sock.settimeout(max(0.1, deadline - time.monotonic()))
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    output.extend(chunk)
+                    account = re.search(rb"(?m)^Account ID:[ \t]*([A-Za-z0-9+/]{11}=)[ \t]*\r?\n", output)
+                    if file == PIN_ELF:
+                        pin = re.search(rb"(?m)^Pin code:[ \t]*([0-9]{4})[ \t]*([0-9]{4})[ \t]*\r?\n", output)
+                        if pin and account:
+                            return {"account": account[1].decode(), "pin": (pin[1]+pin[2]).decode()}
+                    elif b"Activated: failed" in output:
+                        break
+                    elif account and re.search(rb"(?m)^Activated: (yes|already)\r?\n", output):
+                        return {"account": account[1].decode()}
+        except OSError:
+            raise ReactorError("PS5 neodpovedala na porte 9021. Skontroluj, či je zapnutá a či beží ELF loader.") from None
+        raise ReactorError("PS5 nevrátila platné údaje. Skontroluj aktívneho používateľa a Remote Play.")
+
+    def activate(self, account):
+        if not account:
+            self.pairing_elf(ACTIVATE_ELF)
+            return
+        account = self.account_id(account)
+        if not ACTIVATE_ELF.is_file():
+            raise ReactorError("Chýba offact.elf na hube.", 503)
+        path = "/data/.p5manager-offact"
+        try:
+            with ftplib.FTP() as ftp:
+                ftp.connect(self.profile["ip"], 2120, timeout=8)
+                ftp.login()
+                try:
+                    ftp.storbinary("STOR " + path, io.BytesIO((account + "\n").encode()))
+                    self.pairing_elf(ACTIVATE_ELF)
+                finally:
+                    try:
+                        ftp.delete(path)
+                    except ftplib.error_perm as error:
+                        if not str(error).startswith("550"):
+                            raise
+        except ftplib.all_errors:
+            raise ReactorError("Nepodarilo sa preniesť ID účtu cez FTP na porte 2120.") from None
+
+    def pairing_action(self, data):
+        if self.status()["connected"]:
+            raise ReactorError("Pred párovaním odpoj ovládač.", 409)
+        action = data["action"]
+        if action == "forget":
+            self.save({"ip": self.profile["ip"]})
+            return
+        if action == "pair":
+            self.pair(data)
+            return
+        if action == "pair_pin":
+            if not self.status()["pin_ready"]:
+                raise ReactorError("Platnosť kódu vypršala. Načítaj nový PIN.", 409)
+            self.pair(self.pending[1])
+            return
+        self.pending = None
+        if action in ("activate", "activate_pair"):
+            if action == "activate_pair" and not PIN_ELF.is_file():
+                raise ReactorError("Chýba rp-get-pin.elf na hube.", 503)
+            self.activate(data.get("account"))
+            if action == "activate":
+                return
+        pair = self.pairing_elf(PIN_ELF)
+        self.account_id(pair["account"])
+        self.pending = (time.monotonic() + 110, pair)
+        if action != "get_pin":
+            time.sleep(1)
+            self.pair(pair)
 
     def wake(self):
         credential = int(self.profile["key"], 16)
@@ -94,14 +190,15 @@ class PS5:
                 self.save({"ip": str(ip)})
         elif action == "stop":
             self.stop()
-        elif action not in ("pair", "wake", "connect", "tap"):
+        elif action not in ("pair", "wake", "connect", "tap", "auto_pair", "activate_pair",
+                            "activate", "get_pin", "pair_pin", "forget"):
             raise ValueError("Neznáma akcia PS5.")
         elif not self.profile:
             raise ReactorError("Najprv ulož IP adresu PS5.", 409)
         elif not self.status()["ready"]:
             raise ReactorError("Klient Chiaki ešte nie je dostupný.", 503)
-        elif action == "pair":
-            self.pair(data)
+        elif action in ("pair", "auto_pair", "activate_pair", "activate", "get_pin", "pair_pin", "forget"):
+            self.pairing_action(data)
         elif "key" not in self.profile:
             raise ReactorError("Najprv spáruj PS5.", 409)
         elif action == "wake":

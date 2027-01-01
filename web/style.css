@@ -47,3 +47,11 @@ main { min-width: 0; }
   .sidebar .hub-panel { font-size: 11px; }
   .sidebar nav a { font-size: 12px; }
 }
+
+#autoPair, #accountDetails, #forgetPair, #pairSteps { margin-top: 18px; }
+#pairSteps summary, #accountDetails summary { cursor: pointer; color: #b6d6ff; }
+#pairNow { white-space: normal; width: 100%; }
+#ps5Pin { font-size: 1.25rem; letter-spacing: 3px; }
+#pairInfo { margin-top: 16px; }
+#ps5Controls .console-actions button { white-space: normal; }
+#ps5Notice:not(:empty) { position: sticky; top: 8px; z-index: 1; background: #152b42; padding: 12px; border-radius: 10px; }

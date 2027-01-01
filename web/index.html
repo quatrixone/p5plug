@@ -83,14 +83,38 @@
 
             </div>
             <div class="console-panel">
-              <h2>Párovanie</h2>
-              <form id="ps5Pair" class="form-grid">
-              <p class="wide help">Na PS5 otvor Nastavenia → Systém → Remote Play. Povoľ Remote Play a vyber Spárovať zariadenie. Nechaj kód na obrazovke.</p>
-              <label>ID účtu PSN<input id="ps5Account" required maxlength="20" placeholder="Číslo alebo Base64" autocomplete="off"></label>
-              <label>Kód z PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off"></label>
-              <button class="button primary wide">Spárovať PS5</button>
-            </form>
-
+              <h2>Spárovať PS5 pre Remote Play</h2>
+              <div class="console-actions" role="group" aria-label="Stav účtu">
+                <button class="button primary" type="button" id="activated" aria-pressed="true">PSN aktivovaný</button>
+                <button class="button secondary" type="button" id="offline" aria-pressed="false">Neaktivovaný / Offline</button>
+              </div>
+              <div class="console-actions" role="group" aria-label="Spôsob párovania">
+                <button class="button primary" type="button" id="automatic" aria-pressed="true">Jailbreak · Automaticky</button>
+                <button class="button secondary" type="button" id="manual" aria-pressed="false">Bez jailbreaku · Ručne</button>
+              </div>
+              <p id="pairInfo" class="subtitle"></p>
+              <div id="autoPair">
+                <button class="button primary" id="pairNow" type="button">Spárovať jedným kliknutím</button>
+                <details id="pairSteps">
+                  <summary>Jednotlivé kroky</summary>
+                  <div class="console-actions">
+                    <button class="button secondary" type="button" id="activateAccount">Skontrolovať / aktivovať účet</button>
+                    <button class="button secondary" type="button" id="getPin">Získať PIN z PS5</button>
+                    <button class="button secondary" type="button" id="pairPin">Spárovať získaným PIN-om</button>
+                  </div>
+                </details>
+              </div>
+              <details id="accountDetails">
+                <summary>Prepojiť účet PSN</summary>
+                <div class="form-grid">
+                  <label>ID účtu PSN<input id="ps5Account" maxlength="20" placeholder="Číslo alebo Base64" autocomplete="off"></label>
+                </div>
+              </details>
+              <form id="ps5Pair" class="form-grid" hidden>
+                <label>Kód z PS5<input id="ps5Pin" required inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4}" maxlength="9" placeholder="1234 5678" autocomplete="off"></label>
+                <button class="button primary">Spárovať cez PIN</button>
+              </form>
+              <button id="forgetPair" class="button secondary" type="button" hidden>Odstrániť párovanie</button>
             </div>
             <div class="console-panel">
               <h2>Ovládač</h2>

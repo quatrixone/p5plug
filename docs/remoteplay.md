@@ -12,10 +12,25 @@ cmake --build remoteplay/build --target p5pad -j2
 
 The hub detects the executable automatically. The standard Docker image and MCU firmware do not include it. Linux payload delivery works independently of the helper.
 
+## Pairing
+
+For automatic pairing, install the trusted helper files from your local P5 Manager checkout in the hub's `remoteplay/` directory. The hub uses the existing loader on TCP 9021. The files are separate from the p5plug source.
+
+```sh
+cp ../ps5webpayload/p5managerclient/rp-get-pin/rp-get-pin.elf remoteplay/
+cp ../ps5webpayload/p5managerclient/offact/offact.elf remoteplay/
+```
+
+- [rp-get-pin](https://github.com/idlesauce/ps5-remoteplay-get-pin) generates the PIN and reads the foreground user's account ID. The hub keeps the PIN in memory for up to 110 seconds. Automatic pairing uses the console account.
+- [offact](https://github.com/quatrixone/p5-manager/tree/main/p5managerclient/offact) is an optional GPLv3+ activation helper. Offline activation can change the foreground user's account settings. For an empty account slot, enter a valid PSN ID and enable the PS5 FTP service on TCP 2120. An existing console ID takes priority.
+- Manual pairing accepts a PSN ID and the eight digits shown by the PS5. The hub uses account IDs directly and does not provide a Sony OAuth exchange.
+
 1. Save the PS5's local IPv4 address. Changing it clears the local pairing.
 2. On PS5, enable Remote Play under Settings → System → Remote Play. Open Pair Device and enter the eight digits and the account's numeric PSN ID or eight-byte Base64 ID in p5plug. The hub stores keys in `ps5.json` in its data directory with mode 0600. It does not store the PIN.
 3. For wake from rest mode, enable Stay Connected to the Internet and Enable Turning On PS5 from Network. Wake sends a unicast UDP request to port 9302. Wait for the console to start before connecting the controller. Disconnect when finished.
 4. To send a payload, select a trusted ELF or BIN file of up to 16 MiB. The PS5 must already have a compatible loader listening on TCP 9021. The displayed byte count confirms transmission only.
+
+The pairing actions are `auto_pair`, `activate_pair`, `activate`, `get_pin`, `pair_pin` and `forget`. The hub never returns the PIN or registration keys.
 
 The authenticated API exposes GET /api/ps5 for profile status, POST /api/ps5 for JSON actions `save` (ip), `pair` (account, pin), `wake`, `connect`, `tap` (button) and `stop`, and POST /api/ps5/payload for a raw application/octet-stream body. POST requests require X-Panda-Request: 1.
 

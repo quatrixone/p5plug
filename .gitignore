@@ -7,3 +7,5 @@ firmware/PlugHub/web_assets.h
 firmware/build/
 
 remoteplay/build/
+
+remoteplay/*.elf
