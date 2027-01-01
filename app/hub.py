@@ -309,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/console/action" and self.command=="POST":
             data=self.body()
             if not isinstance(data,dict):raise ValueError("Očakávaný JSON objekt.")
-            self.reply(202,self.server.reactor.action(data.get("action")));return
+            self.reply(202,self.server.reactor.action(data.get("action"),data.get("steps")));return
         if self.command=="GET":
             files={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
             if path in files:

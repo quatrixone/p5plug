@@ -1,0 +1,29 @@
+# Standalone hardware hub: Wi-Fi/LAN, optional native USB HID and Bluetooth.
+services:
+  plug-hub:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      PANDA_PASSWORD: "${PANDA_PASSWORD:?Set a strong password in .env}"
+      PANDA_PORT: "${PANDA_PORT:-8080}"
+      PANDA_BIND: "${PANDA_BIND:-0.0.0.0}"
+      P5_REACTOR_URL: "${P5_REACTOR_URL:-}"
+      P5_REACTOR_PASSWORD: "${P5_REACTOR_PASSWORD:-}"
+      P5_REACTOR_WEB_URL: "${P5_REACTOR_WEB_URL:-}"
+      P5_WAKER_URL: "${P5_WAKER_URL:-}"
+      P5_WAKER_USER: "${P5_WAKER_USER:-}"
+      P5_WAKER_PASSWORD: "${P5_WAKER_PASSWORD:-}"
+      P5_MATTER_URL: "${P5_MATTER_URL:-}"
+      P5_NATIVE_WAKER_URL: "${P5_NATIVE_WAKER_URL:-}"
+      P5_NATIVE_WAKER_TOKEN: "${P5_NATIVE_WAKER_TOKEN:-}"
+      P5_HID_DEVICE: "${P5_HID_DEVICE:-}"
+      P5_RECOVERY_KEY: "${P5_RECOVERY_KEY:-}"
+      P5_CONSOLE_KIND: "${P5_CONSOLE_KIND:-PS5}"
+    volumes:
+      - hub-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  hub-data:

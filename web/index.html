@@ -33,6 +33,19 @@
           <button class="button secondary" data-action="rest" disabled>Režim odpočinku</button>
           <button class="button secondary" data-action="restart" disabled>Reštartovať</button>
           <button class="button secondary" data-action="bt_wake" disabled hidden>Zapnúť cez Bluetooth</button>
+          <button class="button secondary" data-action="recovery_key" disabled hidden>Odoslať kláves obnovy</button>
+          <div id="hidControls" hidden>
+            <label for="hidKey">USB klávesnica</label>
+            <select id="hidKey">
+              <option value="enter">Enter</option><option value="escape">Esc</option><option value="space">Space</option>
+              <option value="tab">Tab</option><option value="backspace">Backspace</option>
+              <option value="up">↑</option><option value="down">↓</option><option value="left">←</option><option value="right">→</option>
+              <option value="f1">F1</option><option value="f2">F2</option><option value="f3">F3</option><option value="f4">F4</option>
+              <option value="f5">F5</option><option value="f6">F6</option><option value="f7">F7</option><option value="f8">F8</option>
+              <option value="f9">F9</option><option value="f10">F10</option><option value="f11">F11</option><option value="f12">F12</option>
+            </select>
+            <button class="button secondary" data-action="hid_macro" disabled>Odoslať kláves</button>
+          </div>
           <button class="button secondary" data-action="auto_on" disabled>Zapnúť auto pass</button>
           <button class="button secondary" data-action="auto_off" disabled>Pozastaviť auto pass</button>
           <button class="button secondary" data-action="stop_pass" disabled>Zastaviť pass</button>

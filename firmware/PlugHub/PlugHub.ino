@@ -14,6 +14,22 @@
 #ifndef PANDA_CONSOLE_TOKEN
 #define PANDA_CONSOLE_TOKEN ""
 #endif
+#ifndef PANDA_ENABLE_USB_HID
+#define PANDA_ENABLE_USB_HID 0
+#endif
+#ifndef PANDA_RECOVERY_KEY
+#define PANDA_RECOVERY_KEY ""
+#endif
+#if PANDA_ENABLE_USB_HID
+#if !defined(CONFIG_TINYUSB_HID_ENABLED) || (defined(ARDUINO_USB_MODE) && ARDUINO_USB_MODE)
+#error "Select an OTG-capable ESP32 and USB-OTG (TinyUSB) mode for the USB HID keyboard."
+#endif
+#include "USB.h"
+#include "USBHIDKeyboard.h"
+#include "tusb.h"
+USBHIDKeyboard recoveryKeyboard;
+String hidLast="idle";
+#endif
 #if PANDA_ENABLE_TUYA
 #include <LynkTuya.h>
 #endif
@@ -249,6 +265,64 @@ bool consoleGateway(JsonDocument& config){
   if(!host.length()||!token.length()||!validHost(host))return false;
   config["host"]=host;config["token"]=token;return true;
 }
+#if PANDA_ENABLE_USB_HID
+uint8_t keyUsage(const String& key){
+  const char* names[]={"enter","escape","space","tab","backspace","right","left","down","up"};
+  const uint8_t codes[]={0x28,0x29,0x2c,0x2b,0x2a,0x4f,0x50,0x51,0x52};
+  for(size_t i=0;i<sizeof(codes);i++)if(key==names[i])return codes[i];
+  for(int i=1;i<=12;i++)if(key=="f"+String(i))return 0x39+i;
+  return 0;
+}
+void hidStatus(JsonDocument& out){
+  JsonObject hid=out["hid"].to<JsonObject>();
+  hid["enabled"]=true;hid["available"]=tud_mounted();hid["busy"]=false;
+  hid["last"]=hidLast;
+  if(keyUsage(PANDA_RECOVERY_KEY))hid["recovery_key"]=PANDA_RECOVERY_KEY;
+}
+void localHidAction(const String& action, JsonVariantConst steps){
+  JsonDocument recovery;
+  if(action=="recovery_key"){
+    if(!keyUsage(PANDA_RECOVERY_KEY)){replyError(503,"Najprv nastav PANDA_RECOVERY_KEY.");return;}
+    JsonObject step=recovery.to<JsonArray>().add<JsonObject>();
+    step["key"]=PANDA_RECOVERY_KEY;
+    steps=recovery.as<JsonVariantConst>();
+  }
+  JsonArrayConst array=steps.as<JsonArrayConst>();
+  if(array.isNull()||array.size()<1||array.size()>16){replyError(400,"Očakávam 1–16 krokov makra.");return;}
+  struct Step{uint8_t key;uint16_t ms;};
+  Step plan[16];size_t index=0;uint32_t total=0;bool hasKey=false;
+  for(JsonVariantConst v:array){
+    JsonObjectConst step=v.as<JsonObjectConst>();
+    if(step.isNull()){replyError(400,"Neplatný krok makra.");return;}
+    if(step.size()==1&&step["wait_ms"].is<int>()){
+      int ms=step["wait_ms"].as<int>();
+      if(ms<1||ms>2000){replyError(400,"Neplatná dĺžka čakania.");return;}
+      plan[index++]={0,(uint16_t)ms};total+=ms;
+    }else if(step["key"].is<const char*>()&&(step.size()==1||(step.size()==2&&step["hold_ms"].is<int>()))){
+      uint8_t key=keyUsage(step["key"].as<String>());
+      int ms=step["hold_ms"]|100;
+      if(!key||ms<50||ms>500){replyError(400,"Neplatný kláves alebo dĺžka stlačenia.");return;}
+      plan[index++]={key,(uint16_t)ms};total+=ms;hasKey=true;
+    }else{replyError(400,"Neplatný krok makra.");return;}
+  }
+  if(!hasKey||total>5000){replyError(400,"Makro musí obsahovať kláves a trvať najviac 5 sekúnd.");return;}
+  if(!tud_mounted()){replyError(503,"USB klávesnica nie je pripojená k hostiteľovi.");return;}
+  recoveryKeyboard.releaseAll();
+  for(size_t i=0;i<index;i++){
+    if(!tud_mounted()){recoveryKeyboard.releaseAll();hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+    if(plan[i].key&&!recoveryKeyboard.pressRaw(plan[i].key)){
+      recoveryKeyboard.releaseAll();hidLast="error";replyError(502,"HID kláves nebolo možné odoslať.");return;
+    }
+    delay(plan[i].ms);
+    if(plan[i].key)recoveryKeyboard.releaseAll();
+  }
+  if(!tud_mounted()){hidLast="error";replyError(502,"USB klávesnica odpojená.");return;}
+  // A local report attempt does not prove that the PS5 accepted the key.
+  hidLast="reports_attempted";
+  JsonDocument out;out["requested"]=action;out["accepted"]=true;out["reports_attempted"]=true;out["console_confirmed"]=false;
+  jsonReply(202,out.as<JsonVariantConst>());
+}
+#endif
 void consoleStatus(){
   if(!auth())return;
   JsonDocument config,out;
@@ -257,6 +331,9 @@ void consoleStatus(){
   }else if(!httpJson(config.as<JsonObjectConst>(),"/api/console",out,"GET","","bridge")){
     out.clear();out["enabled"]=true;out["available"]=false;out["error"]="p5plug Reactor gateway nedostupný.";
   }
+#if PANDA_ENABLE_USB_HID
+  hidStatus(out);
+#endif
   jsonReply(200,out.as<JsonVariantConst>());
 }
 void consoleAction(){
@@ -264,11 +341,15 @@ void consoleAction(){
   JsonDocument config,body,out;
   if(!readBody(body))return;
   String action=body["action"]|"";
-  if(action!="wake"&&action!="rest"&&action!="restart"&&action!="auto_on"&&action!="auto_off"&&action!="stop_pass"&&action!="bt_wake"){
+  if(action!="wake"&&action!="rest"&&action!="restart"&&action!="auto_on"&&action!="auto_off"&&action!="stop_pass"&&action!="bt_wake"&&action!="recovery_key"&&action!="hid_macro"){
     replyError(400,"Nepodporovaná konzolová akcia.");return;
   }
+#if PANDA_ENABLE_USB_HID
+  if(action=="recovery_key"||action=="hid_macro"){localHidAction(action,body["steps"]);return;}
+#endif
   if(!consoleGateway(config)){replyError(503,"Nastav PANDA_CONSOLE_GATEWAY a PANDA_CONSOLE_TOKEN.");return;}
   JsonDocument request;request["action"]=action;
+  if(action=="hid_macro")request["steps"].set(body["steps"]);
   String payload;serializeJson(request,payload);
   if(!httpJson(config.as<JsonObjectConst>(),"/api/console/action",out,"POST",payload,"bridge")){replyError(502,errorText);return;}
   jsonReply(202,out.as<JsonVariantConst>());
@@ -323,6 +404,10 @@ void setup(){
   for(size_t i=0;i<pwd.length();i++)if(pwd[i]<33||pwd[i]>126){Serial.println("Heslo musí byť ASCII bez medzier.");return;}
   if(!prefs.begin("pandahub",false)){Serial.println("NVS sa nedá otvoriť.");return;}
   loadDb();
+#if PANDA_ENABLE_USB_HID
+  recoveryKeyboard.begin();
+  USB.begin();
+#endif
   WiFi.mode(WIFI_STA);WiFi.setHostname(PANDA_HOSTNAME);WiFi.setAutoReconnect(true);WiFi.begin(WIFI_SSID,WIFI_PASSWORD);
   Serial.print("Pripájanie na Wi-Fi");
   while(WiFi.status()!=WL_CONNECTED){delay(500);Serial.print(".");}

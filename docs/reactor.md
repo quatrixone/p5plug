@@ -102,6 +102,8 @@ Build the firmware as described in the README. If the gateway is not configured,
 
 ## 4. Bluetooth wake from full shutdown
 
+For the optional experimental native Linux backend, see [Bluetooth](bluetooth.md). It requires a dedicated compatible Bluetooth Classic adapter. For standalone USB keyboard recovery without Remote Play, see [Hardware](hardware.md).
+
 Remote Play wake generally requires rest mode and network wake enabled. To turn on a fully shut-down console, use the [official Reactor BT waker](https://gitlab.com/psreactor/core/-/tree/main/bt-waker), separate ESPHome firmware for a **classic ESP32 with Bluetooth Classic** (e.g. ESP-WROOM-32). S3/C3/C6 do not support Bluetooth Classic. Use a separate board from the p5plug firmware if you need both. Pair and configure the waker following the upstream instructions, including the console and controller MAC addresses.
 
 Enable HTTP Digest authentication on the waker and configure the Linux/Docker hub:
@@ -124,7 +126,7 @@ All routes require HTTP Basic admin authentication or Bearer authentication with
 | GET | /api/console | Reactor status, availability, automatic pass, plugins and last result |
 | POST | /api/console/action | Request an action with JSON `{"action":"wake"}` |
 
-Allowed actions: `wake`, `rest`, `restart`, `auto_on`, `auto_off`, `stop_pass`, `bt_wake`. HTTP 202 indicates that the request was accepted, not that power-on or restart has completed. Use the original Reactor web interface for its full feature set. Console passwords are never returned to the browser.
+Allowed actions: `wake`, `rest`, `restart`, `auto_on`, `auto_off`, `stop_pass`, `bt_wake`, `recovery_key`, `hid_macro`. See the [keyboard API](hardware.md#common-keyboard-api) for local HID actions. HTTP 202 indicates that the request was accepted, not that power-on or restart has completed. Use the original Reactor web interface for its full feature set. Console passwords are never returned to the browser.
 
 **Safe power management:** p5plug does not automatically disconnect power to the PlayStation or perform hard power cycles. Disconnect power only after a safe shutdown, not during rest mode, updates or disk activity. Use both web interfaces on a protected LAN/VPN rather than exposing their HTTP ports publicly.
 

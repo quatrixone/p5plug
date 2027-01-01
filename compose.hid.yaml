@@ -1,0 +1,10 @@
+# Optional keyboard device, already configured on the Linux host.
+services:
+  plug-hub:
+    devices:
+      - "${P5_HOST_HID_DEVICE:-/dev/hidg0}:/dev/hidg0"
+    group_add:
+      - "${P5_HID_GID:?Set the numeric group ID of the host HID device}"
+    environment:
+      P5_HID_DEVICE: /dev/hidg0
+      P5_RECOVERY_KEY: "${P5_RECOVERY_KEY:-}"

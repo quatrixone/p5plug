@@ -1,14 +1,24 @@
 # p5plug — PlayStation Hub (MVP)
 
-**PS Reactor Core and smart plugs in one dashboard.** The primary feature is PlayStation control through the independent Rust engine [PS Reactor Core](https://gitlab.com/psreactor/core) (GNU AGPLv3). p5plug adds local smart plug control, a REST API and a shared web interface for Raspberry Pi, Docker and ESP32.
+**Standalone PlayStation recovery controls and smart plugs in one dashboard.** The primary feature is local PlayStation control, with optional extended functionality through the independent Rust engine [PS Reactor Core](https://gitlab.com/psreactor/core) (GNU AGPLv3). p5plug adds local smart plug control, a REST API and a shared web interface for Raspberry Pi, Docker and ESP32.
+
+## Standalone hardware profile
+
+p5plug targets devices with Wi-Fi/LAN, Bluetooth and a USB device-mode port. The keyboard-first runtime can send physical USB keyboard reports and bounded manual keyboard macros without Remote Play, while keeping local plug control available. The original Reactor is optional for its full feature set.
+
+- Raspberry Pi Zero 2 W and other suitable Linux boards: [USB gadget keyboard setup](docs/hardware.md), optional [native Bluetooth Classic wake](docs/bluetooth.md), and native Matter.
+- ESP32-S3 (and S2 for Wi-Fi/USB without Bluetooth): experimental local USB keyboard firmware; the S3 supports BLE, not Bluetooth Classic wake. Existing ESP32 firmware plug drivers remain available.
+- [Engine and Android companion roadmap](docs/engine-port.md): original plugins and Remote Play-specific macros are not yet ported to the microcontroller; automatic kernel-crash detection/recovery is not implemented.
+
+For a keyboard-first Docker deployment without Reactor, use `compose.local.yaml` plus `compose.hid.yaml`. See the hardware guide for OS and permissions setup.
 
 ## PlayStation
 
 - Reactor status, Remote Play wake, rest mode, restart, automatic pass and plugin overview.
 - Pairing, macros and plugin configuration through the original Reactor UI.
-- Optional Bluetooth power-on using a separate classic ESP32.
+- Optional experimental native Linux Bluetooth Classic power-on, or the upstream separate classic ESP32 waker.
 - Local smart plugs as an independent feature; no automatic hard power cycling of the console.
-- Raspberry Pi and Docker run Reactor; ESP32 accesses the remote engine through the Linux p5plug gateway.
+- Raspberry Pi and Docker can run the optional full upstream Reactor; ESP32 has a local keyboard runtime and can optionally access Reactor through a Linux p5plug gateway.
 
 **[Set up PS Reactor, the combined Docker stack, ESP32 and Bluetooth wake](docs/reactor.md).**
 
@@ -20,7 +30,7 @@ Plugs also work without Reactor. The native Matter integration uses a standalone
 
 ## Deployment options
 
-- **ESP32 / ESP32-S3 / ESP32-C3 / ESP32-C6:** Arduino C++ firmware with an embedded web server and shared HTML/CSS/JS stored in flash. Configuration uses NVS. Maximum 12 saved devices.
+- **ESP32 / ESP32-S2 / ESP32-S3 / ESP32-C3 / ESP32-C6:** Arduino C++ firmware with an embedded web server and shared HTML/CSS/JS stored in flash. Configuration uses NVS. Maximum 12 saved devices.
 - **Raspberry Pi Zero 2 W / Raspberry Pi 3, 4, 5 / Linux PC:** Lightweight Python HTTP server without a heavy framework. Configuration is stored in JSON. Maximum 100 saved devices.
 - **Docker:** The same Linux application and REST API. Use a 64-bit Raspberry Pi OS Lite or DietPi installation with ARM64 Docker on Raspberry Pi, or AMD64 on a PC.
 - **Bridge:** Either ESP32 or Linux can control an individual plug already configured in another p5plug hub. Automatic import is not implemented.
@@ -86,7 +96,7 @@ Plugs and keys are stored in `data/devices.json`. On Linux, the file is created 
 
 Prerequisite: working Docker Engine and Docker Compose v2 for your host architecture.
 
-For PlayStation, use [the Reactor stack](docs/reactor.md). To add Matter, use the [Matter overlay](docs/matter.md).
+For the optional original PlayStation engine, use [the Reactor stack](docs/reactor.md). To add Matter, use the [Matter overlay](docs/matter.md).
 
 For the standalone plug hub without Reactor or Matter:
 
@@ -267,7 +277,7 @@ python3 -m unittest discover -s tests -v
 node --check web/app.js
 ```
 
-Automated tests cover authentication, CSRF, adding/deleting devices, state, persistence, offline handling, mock HTTP connectors, TinyTuya, the local Bridge, Reactor API and simulated Matter.js WebSocket commissioning/control. JavaScript syntax is checked. No physical plugs, consoles or Matter commissioning hardware were available. The Docker stacks and ESP32 firmware builds require target-platform verification. The local Chromium installation could not launch the optional browser smoke test.
+Automated tests cover authentication, CSRF, adding/deleting devices, state, persistence, offline handling, mock HTTP connectors, TinyTuya, the local Bridge, Reactor API, simulated Matter.js WebSocket commissioning/control, keyboard macro validation/report release and simulated native Bluetooth wake/address restoration. JavaScript syntax is checked. No physical plugs, consoles, USB gadget, Bluetooth adapter or Matter commissioning hardware were available. The Docker stacks and ESP32 firmware builds require target-platform verification. The local Chromium installation could not launch the optional browser smoke test.
 
 To run the optional browser smoke test on your own computer (Playwright + Chromium):
 

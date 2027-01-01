@@ -9,7 +9,11 @@
 
 ## Project architecture
 
-- PlayStation control through PS Reactor Core is the primary purpose of p5plug. Keep smart plug providers modular and optional.
+- The primary target is standalone local PlayStation recovery and smart plug control on Wi-Fi/LAN, Bluetooth, USB device-capable hardware. Preserve operation without a mandatory phone, gateway or Remote Play session.
+- Keep the original PS Reactor Core as an optional full-feature Linux engine. Implement local keyboard-first recovery independently; never present HID key macros as full upstream plugin/Remote Play compatibility.
+- Separate USB HID, Bluetooth Classic console wake, BLE commissioning and Android companion capabilities. Report actual hardware support and never assume Bluetooth Classic is available on an ESP32-S3.
+- Do not infer a kernel crash solely from network loss. Manual recovery keys require explicit operator action, and sent reports never prove recovery. Preserve keyboard key-release behavior and bounded, validated macro durations.
+- Keep smart plug providers modular and optional.
 - Preserve the lightweight Linux/ARM64/AMD64 server, standalone ESP32 firmware, shared web frontend, and Docker deployment.
 - Keep native Matter control independent of Home Assistant and Homey. Store the controller's fabric privately and expose only a restricted authenticated p5plug API. Never expose its unauthenticated WebSocket endpoint on the LAN.
 - Use documented official interfaces for Google Home. Do not claim Google Home account import is supported until the actual integration is implemented and tested. Matter Multi-Admin is not account import.

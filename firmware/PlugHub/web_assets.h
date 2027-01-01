@@ -35,6 +35,19 @@ const char ASSET_HTML[] PROGMEM = R"PANDA(<!doctype html>
           <button class="button secondary" data-action="rest" disabled>Režim odpočinku</button>
           <button class="button secondary" data-action="restart" disabled>Reštartovať</button>
           <button class="button secondary" data-action="bt_wake" disabled hidden>Zapnúť cez Bluetooth</button>
+          <button class="button secondary" data-action="recovery_key" disabled hidden>Odoslať kláves obnovy</button>
+          <div id="hidControls" hidden>
+            <label for="hidKey">USB klávesnica</label>
+            <select id="hidKey">
+              <option value="enter">Enter</option><option value="escape">Esc</option><option value="space">Space</option>
+              <option value="tab">Tab</option><option value="backspace">Backspace</option>
+              <option value="up">↑</option><option value="down">↓</option><option value="left">←</option><option value="right">→</option>
+              <option value="f1">F1</option><option value="f2">F2</option><option value="f3">F3</option><option value="f4">F4</option>
+              <option value="f5">F5</option><option value="f6">F6</option><option value="f7">F7</option><option value="f8">F8</option>
+              <option value="f9">F9</option><option value="f10">F10</option><option value="f11">F11</option><option value="f12">F12</option>
+            </select>
+            <button class="button secondary" data-action="hid_macro" disabled>Odoslať kláves</button>
+          </div>
           <button class="button secondary" data-action="auto_on" disabled>Zapnúť auto pass</button>
           <button class="button secondary" data-action="auto_off" disabled>Pozastaviť auto pass</button>
           <button class="button secondary" data-action="stop_pass" disabled>Zastaviť pass</button>
@@ -104,6 +117,10 @@ const char ASSET_CSS[] PROGMEM = R"PANDA(:root{color-scheme:dark;--bg:#0e151f;--
 .console-info{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}.console-info>div{background:#101f31;border:1px solid #2e4663;border-radius:11px;padding:12px;min-width:0}.console-info small,.console-info strong{display:block;overflow-wrap:anywhere}.console-info small{color:#8da7c3;margin-bottom:6px;font-size:12px}.console-info strong{font-size:14px}
 .console-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}.console-actions .button{font-size:13px}.console-plugins{margin-top:20px}.console-plugins h3{margin:0 0 9px;font-size:13px;color:#b0c9e6}#pluginList{display:flex;flex-wrap:wrap;gap:7px}.plugin-chip{border-radius:7px;background:#26415e;font-size:12px;padding:6px 9px;overflow-wrap:anywhere}.console-warning{color:#afbbcc;font-size:12px;margin:18px 0 0;line-height:1.55}#consoleNotice{font-size:13px;overflow-wrap:anywhere;color:#c4dfff;margin:14px 0}.console-actions button:disabled{opacity:.42}
 @media(max-width:760px){.console-panel{padding:16px;margin-bottom:22px}.console-info{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.console-title h2{font-size:20px}.console-actions .button{padding:9px 11px}}
+
+#hidControls:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#hidControls label{font-size:.8rem;color:var(--muted)}
+#hidControls select{width:auto;min-width:80px}
 )PANDA";
 const char ASSET_JS[] PROGMEM = R"PANDA('use strict';
 const $=id=>document.getElementById(id);
@@ -234,6 +251,13 @@ function renderConsole(){
   const s=consoleStatus||{};
   $('consoleTitle').textContent=s.console_kind||'PlayStation';
   $('consoleState').textContent=s.available?'PS Reactor pripojený · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor nedostupný'):'PS Reactor nie je nakonfigurovaný. Pozri docs/reactor.md.';
+  const hid=s.hid||{};
+  $('hidControls').hidden=!hid.enabled;
+  if(!s.available&&hid.enabled)$('consoleState').textContent=hid.available?'Lokálna USB klávesnica · bez Remote Play':'USB klávesnica nedostupná';
+  if(s.bt_status&&s.bt_status!=='ready'){
+    const labels={working:'Bluetooth: prebieha',page_sent:'Bluetooth: požiadavka odoslaná',error:'Bluetooth: chyba',restore_failed:'Bluetooth: skontrolovať adaptér',unavailable:'Bluetooth: nedostupný'};
+    $('consoleState').textContent+=' · '+(labels[s.bt_status]||'Bluetooth');
+  }
   $('consoleInfo').hidden=!s.available;
   $('reactorVersion').textContent=displayValue(s.version);
   $('autoPass').textContent=s.auto_pass===true?'Zapnutý':s.auto_pass===false?'Pozastavený':'—';
@@ -248,23 +272,29 @@ function renderConsole(){
   $('consolePlugins').hidden=!s.available||!list.childElementCount;
   for(const b of consoleButtons){
     const action=b.dataset.action, bt=action==='bt_wake';
-    b.hidden=bt&&!s.bt_waker;
-    b.disabled=consoleBusy||(bt?!s.bt_waker:!s.available)||(action==='auto_on'&&s.auto_pass===true)||(action==='auto_off'&&s.auto_pass===false);
+    const key=action==='recovery_key'||action==='hid_macro';
+    b.hidden=(bt&&!s.bt_waker)||(action==='recovery_key'&&!hid.recovery_key)||(!bt&&!key&&!s.enabled);
+    if(action==='recovery_key'&&hid.recovery_key)b.textContent='Odoslať kláves obnovy ('+hid.recovery_key.toUpperCase()+')';
+    b.disabled=consoleBusy||consoleLoading||(bt?!s.bt_waker||['working','unavailable','restore_failed'].includes(s.bt_status):key?!hid.available||hid.busy:!s.available)||(action==='auto_on'&&s.auto_pass===true)||(action==='auto_off'&&s.auto_pass===false);
   }
 }
 async function refreshConsole(){
   if(consoleLoading||consoleBusy)return;
   consoleLoading=true;
   try{consoleStatus=await api('/api/console');}
-  catch(e){consoleStatus={...consoleStatus,available:false,enabled:true,error:e.message};}
+  catch(e){consoleStatus={...consoleStatus,available:false,enabled:true,hid:{...consoleStatus?.hid,available:false},bt_waker:false,error:e.message};}
   finally{consoleLoading=false;renderConsole();}
 }
 async function consoleAction(action){
   if(consoleBusy||consoleLoading)return;
-  const prompts={rest:'Prepnúť konzolu do režimu odpočinku?',restart:'Reštartovať konzolu?',auto_on:'Povoliť automatické spúšťanie nakonfigurovaných pluginov Reactor?',stop_pass:'Zastaviť prebiehajúci pass?'};
+  const prompts={recovery_key:'Odoslať nastavený kláves obnovy? Over, že konzola zobrazuje správnu obrazovku.',hid_macro:'Odoslať vybraný kláves do konzoly?',rest:'Prepnúť konzolu do režimu odpočinku?',restart:'Reštartovať konzolu?',auto_on:'Povoliť automatické spúšťanie nakonfigurovaných pluginov Reactor?',stop_pass:'Zastaviť prebiehajúci pass?'};
   if(prompts[action]&&!confirm(prompts[action]))return;
   consoleBusy=true;renderConsole();consoleNotice('Odosielam požiadavku…');
-  try{await api('/api/console/action','POST',{action});consoleNotice('Požiadavka prijatá. Skutočný výsledok over v stave Reactor.');}
+  try{
+    const body=action==='hid_macro'?{action,steps:[{key:$('hidKey').value}]}:{action};
+    await api('/api/console/action','POST',body);
+    consoleNotice(action==='recovery_key'||action==='hid_macro'?'Požiadavka na kláves odoslaná. Výsledok over na konzole.':'Požiadavka prijatá. Skutočný výsledok over v stave Reactor.');
+  }
   catch(e){consoleNotice(e.message);}
   finally{consoleBusy=false;renderConsole();await refreshConsole();}
 }

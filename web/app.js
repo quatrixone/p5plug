@@ -127,6 +127,13 @@ function renderConsole(){
   const s=consoleStatus||{};
   $('consoleTitle').textContent=s.console_kind||'PlayStation';
   $('consoleState').textContent=s.available?'PS Reactor pripojený · '+(s.state||'API online'):s.enabled?(s.error||'PS Reactor nedostupný'):'PS Reactor nie je nakonfigurovaný. Pozri docs/reactor.md.';
+  const hid=s.hid||{};
+  $('hidControls').hidden=!hid.enabled;
+  if(!s.available&&hid.enabled)$('consoleState').textContent=hid.available?'Lokálna USB klávesnica · bez Remote Play':'USB klávesnica nedostupná';
+  if(s.bt_status&&s.bt_status!=='ready'){
+    const labels={working:'Bluetooth: prebieha',page_sent:'Bluetooth: požiadavka odoslaná',error:'Bluetooth: chyba',restore_failed:'Bluetooth: skontrolovať adaptér',unavailable:'Bluetooth: nedostupný'};
+    $('consoleState').textContent+=' · '+(labels[s.bt_status]||'Bluetooth');
+  }
   $('consoleInfo').hidden=!s.available;
   $('reactorVersion').textContent=displayValue(s.version);
   $('autoPass').textContent=s.auto_pass===true?'Zapnutý':s.auto_pass===false?'Pozastavený':'—';
@@ -141,23 +148,29 @@ function renderConsole(){
   $('consolePlugins').hidden=!s.available||!list.childElementCount;
   for(const b of consoleButtons){
     const action=b.dataset.action, bt=action==='bt_wake';
-    b.hidden=bt&&!s.bt_waker;
-    b.disabled=consoleBusy||(bt?!s.bt_waker:!s.available)||(action==='auto_on'&&s.auto_pass===true)||(action==='auto_off'&&s.auto_pass===false);
+    const key=action==='recovery_key'||action==='hid_macro';
+    b.hidden=(bt&&!s.bt_waker)||(action==='recovery_key'&&!hid.recovery_key)||(!bt&&!key&&!s.enabled);
+    if(action==='recovery_key'&&hid.recovery_key)b.textContent='Odoslať kláves obnovy ('+hid.recovery_key.toUpperCase()+')';
+    b.disabled=consoleBusy||consoleLoading||(bt?!s.bt_waker||['working','unavailable','restore_failed'].includes(s.bt_status):key?!hid.available||hid.busy:!s.available)||(action==='auto_on'&&s.auto_pass===true)||(action==='auto_off'&&s.auto_pass===false);
   }
 }
 async function refreshConsole(){
   if(consoleLoading||consoleBusy)return;
   consoleLoading=true;
   try{consoleStatus=await api('/api/console');}
-  catch(e){consoleStatus={...consoleStatus,available:false,enabled:true,error:e.message};}
+  catch(e){consoleStatus={...consoleStatus,available:false,enabled:true,hid:{...consoleStatus?.hid,available:false},bt_waker:false,error:e.message};}
   finally{consoleLoading=false;renderConsole();}
 }
 async function consoleAction(action){
   if(consoleBusy||consoleLoading)return;
-  const prompts={rest:'Prepnúť konzolu do režimu odpočinku?',restart:'Reštartovať konzolu?',auto_on:'Povoliť automatické spúšťanie nakonfigurovaných pluginov Reactor?',stop_pass:'Zastaviť prebiehajúci pass?'};
+  const prompts={recovery_key:'Odoslať nastavený kláves obnovy? Over, že konzola zobrazuje správnu obrazovku.',hid_macro:'Odoslať vybraný kláves do konzoly?',rest:'Prepnúť konzolu do režimu odpočinku?',restart:'Reštartovať konzolu?',auto_on:'Povoliť automatické spúšťanie nakonfigurovaných pluginov Reactor?',stop_pass:'Zastaviť prebiehajúci pass?'};
   if(prompts[action]&&!confirm(prompts[action]))return;
   consoleBusy=true;renderConsole();consoleNotice('Odosielam požiadavku…');
-  try{await api('/api/console/action','POST',{action});consoleNotice('Požiadavka prijatá. Skutočný výsledok over v stave Reactor.');}
+  try{
+    const body=action==='hid_macro'?{action,steps:[{key:$('hidKey').value}]}:{action};
+    await api('/api/console/action','POST',body);
+    consoleNotice(action==='recovery_key'||action==='hid_macro'?'Požiadavka na kláves odoslaná. Výsledok over na konzole.':'Požiadavka prijatá. Skutočný výsledok over v stave Reactor.');
+  }
   catch(e){consoleNotice(e.message);}
   finally{consoleBusy=false;renderConsole();await refreshConsole();}
 }

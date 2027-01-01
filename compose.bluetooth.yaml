@@ -1,0 +1,24 @@
+# Experimental Linux host Bluetooth service. Requires a dedicated compatible adapter.
+services:
+  plug-hub:
+    environment:
+      P5_NATIVE_WAKER_URL: http://127.0.0.1:8092
+      P5_NATIVE_WAKER_TOKEN: "${P5_NATIVE_WAKER_TOKEN:?Set a private token}"
+  bt-waker:
+    build:
+      context: .
+      dockerfile: Dockerfile.bluetooth
+    restart: unless-stopped
+    network_mode: host
+    stop_grace_period: 90s
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      P5_BT_TOKEN: "${P5_NATIVE_WAKER_TOKEN:?Set a private token}"
+      P5_BT_ADAPTER: "${P5_BT_ADAPTER:?Set a dedicated hci adapter}"
+      P5_BT_ADAPTER_MAC: "${P5_BT_ADAPTER_MAC:?Set the original adapter address}"
+      P5_BT_CONTROLLER_MAC: "${P5_BT_CONTROLLER_MAC:?Set your paired controller address}"
+      P5_BT_CONSOLE_MAC: "${P5_BT_CONSOLE_MAC:?Set your console address}"
